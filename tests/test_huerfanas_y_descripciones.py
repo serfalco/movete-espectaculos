@@ -101,3 +101,24 @@ def test_schema_evento_trae_enddate_del_mismo_dia():
     ev = {"titulo": "Show X", "fecha": "2026-11-12 21:30:00", "lugar": "Teatro Abierto", "categoria": "teatro"}
     data = json.loads(re.search(r">(.*)</script>", ge.render_schema_eventos([ev]), re.S).group(1))
     assert data["itemListElement"][0]["item"]["endDate"] == "2026-11-12"
+
+
+def test_titulo_sala_nombra_lo_proximo():
+    # Dic/2026: "· 4 funciones" tenía CTR de 0,2-0,6 %. Lo que se busca es
+    # quién toca, así que el título nombra el próximo show.
+    evs = [{"titulo": "ABEL PINTOS presenta Buenaventura Tour", "fecha": "2026-12-12 21:00:00"},
+           {"titulo": "Otro show", "fecha": "2026-12-19 21:00:00"}]
+    title, desc = ge.titulo_y_descripcion_venue("Hipódromo de La Plata", "", evs)
+    assert "Abel Pintos y más" in title
+    assert len(title) <= 62
+    assert "Próxima: sáb 12/12." in desc
+
+
+def test_titulo_sala_sin_funciones_no_queda_cortado():
+    title, _ = ge.titulo_y_descripcion_venue("Centro Cultural Pasaje Dardo Rocha", "", [])
+    assert title == "Centro Cultural Pasaje Dardo Rocha La Plata: cartelera"
+
+
+def test_titulo_corto_del_show():
+    assert ge._titulo_corto("Edita 2026 - Encuentro de editores") == "Edita 2026"
+    assert ge._titulo_corto("Frutilla") == "Frutilla"
