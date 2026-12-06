@@ -1430,38 +1430,40 @@ def titulo_y_descripcion_venue(nombre: str, direccion: str, eventos_sala: list[d
 
     # "cartelera" es la palabra que la gente agrega al buscar una sala
     # ("teatro argentino la plata cartelera", "pasaje dardo rocha
-    # cartelera"): va siempre en el título. Lo concreto (cuántas funciones,
-    # qué día) queda como cola, que es lo que hace clickear.
+    # cartelera"): va siempre en el título. Lo que hace clickear es el
+    # nombre de lo que viene (dic/2026: las salas tenían miles de
+    # impresiones en posición ~10 y CTR de 0,2-0,6 % con "· 4 funciones";
+    # se busca "quién toca hoy en el hipódromo", no cuántas funciones hay).
+    base = f"{lugar}: cartelera"
+    marca = " · MoVeTe"
     if n == 0:
-        base, extra = f"{lugar}: cartelera y próximas funciones", ""
+        colas = [" y próximas funciones", ""]
         desc = f"Cartelera de {nombre} en La Plata: próximas funciones, shows y cómo llegar."
-    elif n == 1:
-        cuando = _fecha_corta(eventos_sala[0])
-        base = f"{lugar}: cartelera"
-        extra = f" · {titulos[0]}" + (f" ({cuando})" if cuando else "")
-        desc = (f"Cartelera de {nombre}: {titulos[0]}"
-                + (f", {cuando}" if cuando else "") + ". Horario, entradas y cómo llegar.")
     else:
-        desde, hasta = _fecha_corta(eventos_sala[0]), _fecha_corta(eventos_sala[-1])
-        base = f"{lugar}: cartelera"
-        extra = f" · {n} funciones" + (f" ({desde} al {hasta})" if desde and hasta and desde != hasta else "")
+        cuando = _fecha_corta(eventos_sala[0])
+        proximo = _titulo_corto(titulos[0])
+        y_mas = " y más" if len(titulos) > 1 else ""
+        colas = [f" · {proximo} ({cuando}){y_mas}" if cuando else None,
+                 f" · {proximo}{y_mas}",
+                 f" · {n} funciones" if n > 1 else None,
+                 ""]
+        colas = [c for c in colas if c is not None]
+        prox = f" Próxima: {cuando}." if cuando else ""
         desc = ""
         for k in (3, 2, 1):
             muestra = " · ".join(titulos[:k]) + (" y más" if len(titulos) > k else "")
-            desc = f"Cartelera de {nombre}: {muestra}. Horarios, entradas y cómo llegar."
+            desc = f"Cartelera de {nombre}: {muestra}.{prox} Horarios, entradas y cómo llegar."
             if len(desc) <= DESC_MAX:
                 break
+        else:
+            desc = f"Cartelera de {nombre}: {titulos[0]}.{prox} Horarios, entradas y cómo llegar."
 
-    # Google corta el título en ~60 caracteres. Se prueba de más completo a
-    # menos: con cola y marca, con cola, solo la cola sin fecha, sin cola; y
-    # si nada entra, se recorta el texto base con elipsis.
-    marca = " · MoVeTe"
-    cola_corta = re.sub(r"\s*\([^)]*\)$", "", extra)
-    title = next(
-        (t for t in (base + extra + marca, base + extra, base + cola_corta, base + marca, base)
-         if len(t) <= 62),
-        base[:61].rstrip(" ,·:(") + "…",
-    )
+    # Google corta el título en ~60 caracteres: de más completo a menos,
+    # cada cola con marca y sin marca antes de pasar a una cola más pobre (lo
+    # concreto vale más que la marca); si nada entra, se recorta con elipsis.
+    candidatos = [base + c + m for c in colas for m in (marca, "")]
+    title = next((t for t in candidatos if len(t) <= 62),
+                 base[:61].rstrip(" ,·:(") + "…")
     if direccion:
         desc = _sumar_si_entra(desc, f" Dirección: {direccion}.")
     return title, recortar_desc(desc)
@@ -1607,6 +1609,14 @@ def _sin_gritos(titulo: str) -> str:
     if len(letras) > 6 and sum(c.isupper() for c in letras) / len(letras) > 0.8:
         return titulo.title()
     return titulo
+
+
+def _titulo_corto(titulo: str) -> str:
+    """'ABEL PINTOS presenta Buenaventura Tour' -> 'Abel Pintos'. Para el
+    title de la sala alcanza con el nombre del artista o de la obra."""
+    corto = re.split(r"\s+(?:presenta|presentan|en concierto)\s+|\s+[-–|]\s+|:\s+",
+                     titulo, maxsplit=1, flags=re.I)[0].strip(" \"'")
+    return _sin_gritos(corto or titulo)
 
 
 def _sala_corta(nombre: str) -> str:
