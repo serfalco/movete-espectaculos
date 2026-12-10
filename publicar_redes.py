@@ -271,9 +271,16 @@ def main() -> int:
     token = os.environ.get("META_TOKEN", "").strip()
     page_id = os.environ.get("META_PAGE_ID", "").strip()
     ig_id = os.environ.get("META_IG_ID", "").strip()
-    if not (token and page_id and ig_id):
-        print("[redes] Faltan META_TOKEN / META_PAGE_ID / META_IG_ID: redes apagadas, no se publica.")
+    if not (token and page_id):
+        print("[redes] Faltan META_TOKEN / META_PAGE_ID: redes apagadas, no se publica.")
         return 0
+    if not ig_id:
+        # Instagram apagado (10/12/2026: IG bloqueaba el carrusel por límite de
+        # actividad). Sin META_IG_ID se publica solo en Facebook.
+        tareas = [(n, d) for n, d in tareas if not n.startswith("ig_")]
+        print("[redes] Sin META_IG_ID: Instagram apagado, se publica solo en Facebook.")
+        if not tareas:
+            return 0
     meta = Meta(token, page_id, ig_id, os.environ.get("GRAPH_VERSION", "v23.0").strip() or "v23.0")
 
     errores = 0
