@@ -270,8 +270,10 @@ def armar_email(eventos: list[dict], jueves: date) -> tuple[str, str]:
         f'<tr><td style="background:{TINTA};padding:18px 14px;border-radius:12px 12px 0 0">'
         f'<div style="font-family:{SERIF};font-size:22px;font-weight:700;color:{PAPEL}">'
         f'MoVeTe<span style="color:{ACENTO}">.</span></div>'
-        f'<div style="font-family:{SANS};font-size:12px;color:#cfc9bd;margin-top:4px">'
-        f'Qué hacer en La Plata · <span style="white-space:nowrap">semana {_e(rango)}</span></div></td></tr>'
+        # El asunto (que Buttondown muestra grande arriba) ya dice "Qué hacer en
+        # La Plata · semana ...": acá solo va la fecha, chica, sin repetir.
+        f'<div style="font-family:{SANS};font-size:10px;letter-spacing:.04em;color:#cfc9bd;margin-top:3px">'
+        f'<span style="white-space:nowrap">{_e(rango)}</span></div></td></tr>'
     ]
     if destacado:
         filas.append(_bloque_destacado(destacado))
