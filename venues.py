@@ -76,6 +76,8 @@ VENUES_DIRECCIONES = {
     'espacio_44': (
         'Espacio 44', 'Av. 44 N° 496 entre 4 y 5, La Plata',
         ['espacio 44', 'teatro espacio 44'],
+        # Nominatim, 13/12/2026: casa Avenida 44 N° 496 en OSM, way/303805309.
+        (-34.908753, -57.952935),
     ),
     'espacio_medusa': (
         'Espacio Medusa', 'Calle 55 N° 780 entre 10 y 11, La Plata',
@@ -160,6 +162,8 @@ VENUES_DIRECCIONES = {
     'teatro_opera': (
         'Teatro Ópera La Plata', 'Calle 58 entre 10 y 11, La Plata',
         ['teatro opera', 'teatro opera la plata'],
+        # Nominatim, 13/12/2026: "El opera" en OSM, node/11278546169.
+        (-34.922530, -57.947158),
     ),
     'telon_negro': (
         'Telón Negro Teatro', 'Calle 13 entre 32 y 33, La Plata',
@@ -219,6 +223,8 @@ VENUES_DIRECCIONES = {
         'Teatro de Cámara de City Bell',
         'Diagonal 4 (Urquiza) N° 347, City Bell, La Plata',
         ['teatro de camara de city bell', 'teatro de camara city bell'],
+        # Nominatim, 13/12/2026: el teatro en OSM, node/1325983195.
+        (-34.866342, -58.053117),
     ),
     # --- Salas chicas / under: direcciones investigadas y confirmadas ---
     'la_ferreteria': (
@@ -229,6 +235,8 @@ VENUES_DIRECCIONES = {
     'ciudad_de_gatos': (
         'Ciudad de Gatos', 'Calle 71 N° 1099, La Plata',
         ['ciudad de gatos'],
+        # Nominatim, 13/12/2026: el bar "Ciudad de Gatos" en OSM, node/8236585821 (71 esquina 17).
+        (-34.938528, -57.940564),
     ),
     'rene_favaloro': (
         'Teatro René Favaloro', 'Calle 67 e/ 116 y 117, La Plata',
