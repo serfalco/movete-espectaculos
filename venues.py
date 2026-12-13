@@ -199,6 +199,8 @@ VENUES_DIRECCIONES = {
         'Cine Select (Espacio INCAA)',
         'Calle 50 entre 6 y 7 (Pasaje Dardo Rocha), La Plata',
         ['cine select espacio incaa', 'cine select', 'select espacio incaa'],
+        # Funciona dentro del Pasaje Dardo Rocha: mismas coordenadas (13/12/2026).
+        (-34.914031, -57.949549),
     ),
     'ciie': (
         'Centro de Capacitación, Información e Investigación Educativa (CIIE)',
@@ -246,6 +248,9 @@ VENUES_DIRECCIONES = {
     'meridiano_v': (
         'Meridiano V', 'Av. 71 y 17, La Plata',
         ['meridiano v', 'estacion provincial'],
+        # El edificio de la Estación Provincial en OSM (way/200509603), el
+        # mismo punto que usa movete-mapa/lugares.py (13/12/2026).
+        (-34.939734, -57.939053),
     ),
     'casa_unclan': (
         'Casa Unclan', 'Calle 5 N° 1512 e/ 63 y 64, La Plata',
