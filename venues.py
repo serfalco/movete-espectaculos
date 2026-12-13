@@ -51,11 +51,14 @@ VENUES_MASIVOS = {
 # 13/12/2026, a pedido de Tres ("tenés todas las direcciones"): las que
 # Nominatim no encontraba se ubicaron con las esquinas de sus calles en OSM
 # (movete-mapa/herramientas/esquinas.py). "X y Y" es la esquina; "X entre A y
-# B", la mitad de la cuadra. Llevan el comentario "Aproximada". Las que solo
-# tienen calle y número, sin esquina, siguen sin coordenadas.
+# B", la mitad de la cuadra. Las de calle y número, interpolando entre las
+# direcciones cargadas en OSM (movete-mapa/herramientas/numeros.py). Llevan el
+# comentario "Aproximada".
 VENUES_DIRECCIONES = {
     'area_chica': (
         'Área Chica', 'Boulevard 83 N° 403, La Plata', ['area chica'],
+        # Aproximada: extrapolada desde Boulevard 83 N° 200 y N° 248 de OSM (no hay números más altos cargados) (13/12/2026).
+        (-34.895938, -57.965020),
     ),
     'los_hornos_1103': (
         'Los Hornos', 'Av. 66 y 173, Los Hornos, La Plata',
@@ -76,6 +79,8 @@ VENUES_DIRECCIONES = {
     'colibri': (
         'Colibrí Arte y Cultura', 'Diagonal 77 N° 444, La Plata',
         ['colibri arte y cultura'],
+        # Aproximada: interpolada entre Diagonal 77 N° 354 y N° 468 de OSM (13/12/2026).
+        (-34.910486, -57.951647),
     ),
     'escenario_40': (
         'Escenario 40', 'Calle 40 N° 1180, La Plata', ['escenario 40'],
@@ -95,6 +100,8 @@ VENUES_DIRECCIONES = {
     'la_merceria': (
         'La Mercería Teatro', 'Calle 1 N° 210, La Plata',
         ['la merceria teatro', 'merceria teatro'],
+        # Aproximada: Calle 1 N° 210 = cuadra 36-37 (La Maga, N° 177, está en 35-36), desde las esquinas de OSM (13/12/2026).
+        (-34.898448, -57.958171),
     ),
     'la_chicharra': (
         'Galpón de La Grieta y Biblioteca Popular La Chicharra',
@@ -237,6 +244,8 @@ VENUES_DIRECCIONES = {
         'Av. 13 N° 831/833, piso 6, La Plata',
         ['asociacion de jubilados y pensionados', 'caja de abogados',
          'jubilados de la caja de abogados'],
+        # Aproximada: interpolada entre Av. 13 N° 801 y N° 849 de OSM (13/12/2026).
+        (-34.919803, -57.956970),
     ),
     # City Bell (Gran La Plata). Direccion tomada de la data real de Eventbrite.
     'teatro_camara_city_bell': (
@@ -323,6 +332,8 @@ VENUES_DIRECCIONES = {
     'jardin_botanico': (
         'Jardín Botánico del Parque Saavedra', 'Parque Saavedra, Calle 66 y 13, La Plata',
         ['jardin botanico del parque saavedra', 'jardin botanico del parque saavedra de la plata'],
+        # Aproximada: centro del Parque Saavedra en OSM, way/336735927 (13/12/2026).
+        (-34.932103, -57.939837),
     ),
     'espacio_satelite': (
         'Espacio Satélite', 'Calle 6 N° 1030 e/ 53 y 54, La Plata',
@@ -338,11 +349,15 @@ VENUES_DIRECCIONES = {
     'desafinado_club': (
         'Desafinado Club', 'Diagonal 93 N° 52, City Bell, La Plata',
         ['desafinado club', 'desafinado'],
+        # Aproximada: Diagonal 93 N° 81, City Bell, de OSM (el más cercano a N° 52) (13/12/2026).
+        (-34.867310, -58.042186),
     ),
     'asoc_jubilados_abogados': (
         'Asociación de Jubilados y Pensionados (Caja de Abogados)',
         'Av. 13 N° 831/833, piso 6, La Plata',
         ['asociacion de jubilados y pensionados de la caja de prevision social para abogados'],
+        # Aproximada: interpolada entre Av. 13 N° 801 y N° 849 de OSM (13/12/2026).
+        (-34.919803, -57.956970),
     ),
     'la_maga': (
         'La Maga Club de Arte', 'Calle 1 N° 177 e/ 35 y 36, La Plata',
@@ -444,6 +459,8 @@ VENUES_DIRECCIONES = {
         'Rayuela Libros',
         'Plaza Italia N° 187, entre Av. 44 y Diag. 77, La Plata',
         ['rayuela', 'rayuela libros'],
+        # Aproximada: Plaza Italia N° 167 de OSM, a 20 números (13/12/2026).
+        (-34.910937, -57.954271),
     ),
     'blondie_cultural': (
         'Blondie Cultural',
@@ -508,6 +525,8 @@ VENUES_DIRECCIONES = {
         'El Tiatrito Espacio Cultural',
         'Calle 134 entre 531 y 32 (N° 21), La Plata',
         ['el tiatrito', 'tiatrito', 'el tiatrito espacio cultural'],
+        # Aproximada: interpolada entre Calle 134 N° 1 y N° 49 de OSM (13/12/2026).
+        (-34.926681, -57.996621),
     ),
     'la_compostera': (
         'La Compostera',
