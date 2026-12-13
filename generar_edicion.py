@@ -183,6 +183,20 @@ def evento_fijo_stand_up(referencia: date) -> dict:
     }
 
 
+def viernes_de_ventana(inicio: date) -> date:
+    """El viernes que cae dentro de los 7 dias que arrancan en `inicio`."""
+    return inicio + timedelta(days=(4 - inicio.weekday()) % 7)
+
+
+def ventana_vigente(jueves: date, hoy_real: date | None = None) -> date:
+    """Primer dia de la ventana de las paginas vigentes: hoy, si cae dentro
+    de la edicion; si no (pre-edicion con --hoy a futuro), el jueves."""
+    hoy_real = hoy_real or hoy_argentina()
+    if jueves <= hoy_real <= jueves + timedelta(days=6):
+        return hoy_real
+    return jueves
+
+
 def agregar_evento_fijo_stand_up(eventos: list[dict], referencia: date) -> list[dict]:
     fijo = evento_fijo_stand_up(referencia)
     fecha_fija = fijo["fecha"][:10]
@@ -341,13 +355,24 @@ def elenco(ev: dict, maximo: int = 8) -> list[str]:
     return [str(n).strip() for n in nombres if str(n).strip()][:maximo]
 
 
+def aviso_horario(ev: dict) -> str:
+    """'Horario a confirmar: otra fuente dice 20:00' si las fuentes no
+    coincidieron en la hora (movete-scraper, horarios_en_conflicto). Se
+    publica una sola función y se avisa; '' si no hay duda."""
+    horas = sorted({str(d.get("hora") or "") for d in ev.get("horario_en_duda") or []} - {""})
+    if not horas:
+        return ""
+    return ("Horario a confirmar: otra fuente dice " + " o ".join(horas)
+            + ". Chequealo con la sala.")
+
+
 def render_evento(ev: dict, link_obra: bool = True) -> str:
     f = parse_fecha(ev["fecha"])
     cat = ev.get("categoria", "otros")
     titulo = esc(evento_titulo(ev))
     datos_lugar = venue_info(evento_lugar(ev))
     lugar = esc(datos_lugar["nombre"])
-    direccion = str(ev.get("direccion") or datos_lugar["direccion"] or "").strip()
+    direccion = str(datos_lugar["direccion"] or ev.get("direccion") or "").strip()
     hora = f.strftime("%H:%M")
     url = esc(evento_url(ev))
     # Si la sala esta en el catalogo, su nombre linkea a su pagina propia.
@@ -377,6 +402,9 @@ def render_evento(ev: dict, link_obra: bool = True) -> str:
     elenco_html = ((f'\n      <p class="event-elenco" style="font-size:.88em;opacity:.8;margin:.2em 0 0">'
                     f'Con {esc(", ".join(nombres))}</p>')
                    if nombres else "")
+    duda = aviso_horario(ev)
+    duda_html = (f'\n      <p class="event-duda" style="font-size:.88em;margin:.2em 0 0">⚠ {esc(duda)}</p>'
+                 if duda else "")
     mapa_html = ""
     if direccion:
         maps_url = f"https://www.google.com/maps/search/?api=1&query={quote_plus(direccion)}"
@@ -413,7 +441,7 @@ def render_evento(ev: dict, link_obra: bool = True) -> str:
         <p class="pill">{esc(cat_label(cat))}</p>
       </div>
       <h3>{titulo_html}</h3>
-      <p class="event-meta">{meta}</p>{elenco_html}{ticket_html}
+      <p class="event-meta">{meta}</p>{duda_html}{elenco_html}{ticket_html}
       {mapa_html}
     </article>
     """
@@ -525,7 +553,14 @@ _SCRIPT_BUSCADOR = """
   function iso(d) { return d.toLocaleDateString("en-CA", { timeZone: "America/Argentina/Buenos_Aires" }); }
   var hoy = iso(new Date());
   var manana = iso(new Date(Date.now() + 864e5));
-  function esFinde(dia) { var w = new Date(dia + "T12:00:00").getDay(); return w === 5 || w === 6 || w === 0; }
+  // El finde es el proximo bloque viernes-domingo (o el que esta en curso):
+  // con la ventana de 7 dias, un domingo tambien entra el viernes siguiente
+  // y no tiene que mezclarse con hoy.
+  var wHoy = new Date(hoy + "T12:00:00").getDay();
+  function masDias(n) { var d = new Date(hoy + "T12:00:00"); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); }
+  var findeIni = (wHoy === 6 || wHoy === 0) ? hoy : masDias((5 - wHoy + 7) % 7);
+  var findeFin = masDias((7 - wHoy) % 7);
+  function esFinde(dia) { return dia >= findeIni && dia <= findeFin; }
 
   function aplicar() {
     var palabras = sinAcentos(estado.q).split(/\s+/).filter(Boolean);
@@ -793,7 +828,7 @@ def render_destacado_under(ev: dict | None) -> str:
     f = parse_fecha(ev["fecha"])
     datos = venue_info(evento_lugar(ev))
     lugar = esc(datos["nombre"])
-    direccion = str(ev.get("direccion") or datos["direccion"] or "").strip()
+    direccion = str(datos["direccion"] or ev.get("direccion") or "").strip()
     titulo = esc(evento_titulo(ev))
     url = esc(evento_url(ev))
     titulo_html = (
@@ -898,7 +933,7 @@ def render_schema_eventos(eventos_semana: list[dict], con_elenco: bool = False) 
         # para poder mostrar el evento con su ubicación.
         lugar_ld = {"@type": "Place", "name": datos["nombre"]}
         lugar_ld["address"] = postal_address(
-            ev.get("direccion") or datos["direccion"])
+            datos["direccion"] or ev.get("direccion"))
         geo = geo_schema(datos["lat"], datos["lng"])
         if geo:
             lugar_ld["geo"] = geo
@@ -928,8 +963,16 @@ def render_html(
     hoy: date | None = None,
     categoria: str | None = None,
     page_url: str | None = None,
+    desde: date | None = None,
 ) -> tuple[str, dict]:
     """page_url fuerza el canonical y el og:url de la pagina.
+
+    desde: primer dia de la ventana de 7 dias que se muestra. Sin el, es el
+    jueves de la edicion (la edicion fechada, foto fija jueves a miercoles).
+    Las paginas vigentes (/en-vivo/, rubros) pasan el dia de la corrida: asi
+    el domingo muestran de domingo a sabado, igual que el mapa y la portada,
+    y no se quedan en el miercoles mientras el mapa ya muestra el finde que
+    viene (pasaba el 13/12/2026).
 
     Sin este parametro, la edicion archivada salia con el canonical de la
     portada: le decia a Google "no me indexes, indexa /en-vivo/" justo en las
@@ -941,28 +984,29 @@ def render_html(
         categoria = "otros"
     jueves = jueves_de_edicion(hoy)
     slug = slug_edicion(jueves)
+    inicio = desde or jueves
 
     eventos = [ev for ev in eventos if ev.get("categoria") != "cine" and ev.get("fecha")]
-    cuentas = contar_categorias_semana(eventos, jueves)
+    cuentas = contar_categorias_semana(eventos, inicio)
     bloque_destacado = (
-        render_destacado_under(elegir_destacado_under(eventos, jueves))
+        render_destacado_under(elegir_destacado_under(eventos, inicio))
         if not categoria else ""
     )
     bloque_antiheroes = (
-        render_antiheroes(elegir_antiheroes(eventos, jueves, cuentas))
+        render_antiheroes(elegir_antiheroes(eventos, inicio, cuentas))
         if not categoria else ""
     )
     if categoria:
         eventos = [ev for ev in eventos if ev.get("categoria", "otros") == categoria]
     if categoria == "stand-up":
-        eventos = agregar_evento_fijo_stand_up(eventos, jueves + timedelta(days=1))
+        eventos = agregar_evento_fijo_stand_up(eventos, viernes_de_ventana(inicio))
     semana = [
         ev for ev in eventos
-        if ev.get("destacado") or en_esta_semana(ev["fecha"], jueves)
+        if ev.get("destacado") or en_esta_semana(ev["fecha"], inicio)
     ]
     semana.sort(key=lambda e: (0 if e.get("destacado") else 1, e.get("fecha", "")))
 
-    rango = etiqueta_rango(jueves)
+    rango = etiqueta_rango(inicio)
     categoria_label = cat_label(categoria) if categoria else ""
     seo_titles = {
         "teatro": f"Cartelera de teatro en La Plata · Obras de esta semana · MoVeTe",
@@ -1016,7 +1060,7 @@ def render_html(
         total=len(semana),
         category_nav=category_nav(categoria, cuentas),
         bloque_semana=render_esta_semana(semana),
-        bloque_futuro=render_lo_que_se_viene(eventos, jueves),
+        bloque_futuro=render_lo_que_se_viene(eventos, inicio),
         generado=esc(generado),
         anio=jueves.year,
         page_title=esc(page_title),
@@ -2392,14 +2436,18 @@ def generar(eventos_json_path: str, output_dir: str, hoy: date | None = None,
     resumen_afiches = localizar_imagenes(eventos, afiches_dir) if afiches_dir else None
     _ALIAS_OBRA.clear()
     _ALIAS_OBRA.update(calcular_alias_obras(normalizar_categorias(eventos)))
-    html_doc, info = render_html(eventos, generado, hoy=hoy)
-
     jueves = jueves_de_edicion(hoy or date.today())
+    # Las paginas vigentes (portada de En Vivo y rubros) muestran de hoy a 7
+    # dias, como el mapa y la portada del sitio. La edicion fechada no: es
+    # jueves a miercoles.
+    desde = ventana_vigente(jueves, hoy_real)
+    html_doc, info = render_html(eventos, generado, hoy=hoy, desde=desde)
+
     eventos_semana = [
         e for e in normalizar_categorias(eventos)
         if e.get("categoria") != "cine" and e.get("fecha")
     ]
-    cuentas = contar_categorias_semana(eventos_semana, jueves)
+    cuentas = contar_categorias_semana(eventos_semana, desde)
 
     out = Path(output_dir)
     slug_dir = out / info["slug"]
@@ -2443,6 +2491,7 @@ def generar(eventos_json_path: str, output_dir: str, hoy: date | None = None,
                 generado,
                 hoy=hoy,
                 categoria=categoria,
+                desde=desde,
             )
         else:
             categoria_html = _pagina_categoria_vacia(categoria, jueves)
@@ -2696,7 +2745,7 @@ PLANTILLA = """<!doctype html>
     </div>
 
     <section id="esta-semana" class="section">
-      <p class="eyebrow">Cartelera semanal</p>
+      <p class="eyebrow">Próximos 7 días · {rango}</p>
       <h2>Qué hay esta semana en La Plata</h2>
       {bloque_semana}
     </section>
