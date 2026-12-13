@@ -45,8 +45,14 @@ VENUES_MASIVOS = {
 # Cuarto elemento opcional: (lat, lng). Geocodificadas una sola vez con
 # Nominatim/OSM el 21/11/2026; solo se cargaron las que coincidían en calle y
 # número, o en nombre y calle. Las dudosas quedan sin coordenadas hasta que
-# Tres las confirme: NUNCA se inventa ni se deduce una coordenada. Una sala sin
+# Tres las confirme: nunca se inventa una coordenada. Una sala sin
 # coordenadas sale igual en la lista del mapa, sin pin.
+#
+# 13/12/2026, a pedido de Tres ("tenés todas las direcciones"): las que
+# Nominatim no encontraba se ubicaron con las esquinas de sus calles en OSM
+# (movete-mapa/herramientas/esquinas.py). "X y Y" es la esquina; "X entre A y
+# B", la mitad de la cuadra. Llevan el comentario "Aproximada". Las que solo
+# tienen calle y número, sin esquina, siguen sin coordenadas.
 VENUES_DIRECCIONES = {
     'area_chica': (
         'Área Chica', 'Boulevard 83 N° 403, La Plata', ['area chica'],
@@ -54,6 +60,8 @@ VENUES_DIRECCIONES = {
     'los_hornos_1103': (
         'Los Hornos', 'Av. 66 y 173, Los Hornos, La Plata',
         ['av 66 y 173 los hornos', '66 y 173 los hornos'],
+        # Aproximada: esquina 66 y 173, esquinas de OSM (13/12/2026).
+        (-34.988162, -58.003017),
     ),
     'casa_hereje': (
         'Casa Hereje', 'Calle 40 N° 973, La Plata', ['casa hereje'],
@@ -106,6 +114,8 @@ VENUES_DIRECCIONES = {
     'teatro_abierto': (
         'Teatro Abierto', 'Calle 38 N° 1263 entre 20 y 21, La Plata',
         ['teatro abierto'],
+        # Aproximada: mitad de la cuadra de 38 entre 20 y 21, esquinas de OSM (13/12/2026).
+        (-34.918295, -57.976000),
     ),
     'teatro_argentino': (
         'Teatro Argentino de La Plata', 'Av. 51 entre 9 y 10, La Plata',
@@ -115,6 +125,8 @@ VENUES_DIRECCIONES = {
     'teatro_discepolo': (
         'Teatro Armando Discépolo', 'Calle 12 entre 62 y 63, La Plata',
         ['teatro armando discepolo', 'armando discepolo'],
+        # Aproximada: mitad de la cuadra de 12 entre 62 y 63, esquinas de OSM (13/12/2026).
+        (-34.927673, -57.943803),
     ),
     'teatro_coliseo': (
         'Teatro Coliseo Podestá', 'Calle 10 entre 46 y 47, La Plata',
@@ -124,10 +136,14 @@ VENUES_DIRECCIONES = {
     'teatro_el_escape': (
         'Teatro El Escape', 'Calle 44 N° 1443 entre 23 y 24, La Plata',
         ['teatro el escape', 'el escape'],
+        # Aproximada: mitad de la cuadra de 44 entre 23 y 24, esquinas de OSM (13/12/2026).
+        (-34.926124, -57.972206),
     ),
     'teatro_la_lechuza': (
         'Teatro La Lechuza', 'Calle 58 entre 10 y 11, La Plata',
         ['teatro la lechuza', 'la lechuza teatro'],
+        # Aproximada: mitad de la cuadra de 58 entre 10 y 11, esquinas de OSM (13/12/2026).
+        (-34.922522, -57.947365),
     ),
     'teatro_metro': (
         'Teatro Metro', 'Calle 4 N° 978 entre 51 y 53, La Plata',
@@ -168,6 +184,8 @@ VENUES_DIRECCIONES = {
     'telon_negro': (
         'Telón Negro Teatro', 'Calle 13 entre 32 y 33, La Plata',
         ['telon negro teatro', 'telon negro'],
+        # Aproximada: mitad de la cuadra de 13 entre 32 y 33, esquinas de OSM (13/12/2026).
+        (-34.906623, -57.974500),
     ),
     'tres_empanadas': (
         'Tres Empanadas Comedia',
@@ -192,6 +210,8 @@ VENUES_DIRECCIONES = {
         'Cine Club Proyecciones Terrestres',
         'Calle 3 entre 66 y 67, La Plata',
         ['cine club proyecciones terrestres', 'proyecciones terrestres'],
+        # Aproximada: mitad de la cuadra de 3 entre 66 y 67, esquinas de OSM (13/12/2026).
+        (-34.922666, -57.930075),
     ),
     'cine_ecoselect': (
         'Cine Ecoselect (Espacio INCAA)',
@@ -312,6 +332,8 @@ VENUES_DIRECCIONES = {
     'refugio_62': (
         'Refugio 62', 'Calle 10 esquina 62, La Plata',
         ['refugio 62'],
+        # Aproximada: esquina 10 y 62, esquinas de OSM (13/12/2026).
+        (-34.925418, -57.942336),
     ),
     'desafinado_club': (
         'Desafinado Club', 'Diagonal 93 N° 52, City Bell, La Plata',
@@ -325,10 +347,14 @@ VENUES_DIRECCIONES = {
     'la_maga': (
         'La Maga Club de Arte', 'Calle 1 N° 177 e/ 35 y 36, La Plata',
         ['la maga club de arte', 'la maga'],
+        # Aproximada: mitad de la cuadra de 1 entre 35 y 36, esquinas de OSM (13/12/2026).
+        (-34.897896, -57.958776),
     ),
     'altillo_del_sur': (
         'Teatro El Altillo del Sur', 'Calle 1 N° 1693 casi esq. 67, La Plata',
         ['teatro el altillo del sur', 'el altillo del sur'],
+        # Aproximada: esquina 1 y 67, esquinas de OSM (13/12/2026).
+        (-34.921208, -57.927385),
     ),
     # --- Aportadas por Tres (conocimiento local) ---
     'guajira_bar': (
@@ -349,6 +375,8 @@ VENUES_DIRECCIONES = {
     'pura_vida': (
         'Pura Vida', 'Diagonal 78 N° 733 e/ 8 y 61, La Plata',
         ['pura vida'],
+        # Aproximada: mitad de la cuadra de Diagonal 78 entre 8 y 61, esquinas de OSM (13/12/2026).
+        (-34.922770, -57.941806),
     ),
     'lazuli': (
         'Lázuli Espacio Cultural', 'Calle 62 N° 468 e/ 4 y 5, La Plata',
@@ -390,10 +418,14 @@ VENUES_DIRECCIONES = {
     'comunidad_raices': (
         'Comunidad Raíces - FM Raíces Rock', 'Calle 139 entre 40 y 41, La Plata',
         ['comunidad raices', 'comunidad raices lp', 'fm raices rock', 'raices rock'],
+        # Aproximada: mitad de la cuadra de 139 entre 40 y 41, esquinas de OSM (13/12/2026).
+        (-34.938129, -57.992577),
     ),
     'la_hormiguera': (
         'Espacio Cultural La Hormiguera', 'Calle 8 entre 61 y 62, La Plata',
         ['espacio cultural la hormiguera', 'la hormiguera', 'la hormiguera espacio'],
+        # Aproximada: mitad de la cuadra de 8 entre 61 y 62, esquinas de OSM (13/12/2026).
+        (-34.923147, -57.940891),
     ),
     'espacio_live': (
         'Espacio Live', 'Calle 56 N° 685, La Plata',
@@ -417,11 +449,15 @@ VENUES_DIRECCIONES = {
         'Blondie Cultural',
         'Calle 11 entre 54 y 55, La Plata',
         ['blondie cultural', 'blondie'],
+        # Aproximada: mitad de la cuadra de 11 entre 54 y 55, esquinas de OSM (13/12/2026).
+        (-34.920760, -57.950881),
     ),
     'comunidad_ferroviaria': (
         'Comunidad Ferroviaria',
         'Calle 3 y 526, Tolosa, La Plata',
         ['comunidad ferroviaria', 'club comunidad ferroviaria'],
+        # Aproximada: esquina 3 y 526, esquinas de OSM (13/12/2026).
+        (-34.891762, -57.971617),
     ),
     'la_macacha': (
         'La Macacha Centro Cultural',
@@ -440,6 +476,8 @@ VENUES_DIRECCIONES = {
         'Distrito de Arte y Cultura',
         'Calle 46 entre 19 y 20, La Plata',
         ['distrito de arte y cultura', 'distrito arte y cultura'],
+        # Aproximada: mitad de la cuadra de 46 entre 19 y 20, esquinas de OSM (13/12/2026).
+        (-34.924081, -57.965914),
     ),
     'casa_suiza': (
         'Casa Suiza',

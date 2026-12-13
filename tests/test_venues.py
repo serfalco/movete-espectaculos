@@ -126,8 +126,8 @@ class VenueCanonicoTests(unittest.TestCase):
         self.assertIsNone(venue_canonico("Estadio Único Diego Maradona")["lat"])
 
     def test_sala_sin_coordenadas_no_las_inventa(self):
-        # Telón Negro tiene direccion pero no coordenadas confirmadas.
-        info = venue_info("Telón Negro")
+        # Colibrí tiene direccion (sin esquina) pero no coordenadas.
+        info = venue_info("Colibrí Arte y Cultura")
         self.assertTrue(info["direccion"])
         self.assertIsNone(info["lat"])
         self.assertIsNone(info["lng"])
@@ -204,7 +204,7 @@ def test_evento_en_sala_confirmada_lleva_geo():
 
 def test_evento_sin_coordenadas_no_lleva_geo():
     import generar_edicion as ge
-    for lugar in ("Telón Negro Teatro", "Lugar todavía sin verificar"):
+    for lugar in ("Colibrí Arte y Cultura", "Lugar todavía sin verificar"):
         ev = {"titulo": "Show", "fecha": "2026-11-20 21:30:00", "lugar": lugar, "categoria": "teatro"}
         data = _json_ld(ge.render_schema_eventos([ev]))[0]
         assert "geo" not in data["itemListElement"][0]["item"]["location"]
@@ -216,6 +216,6 @@ def test_pagina_de_sala_lleva_geo_solo_si_lo_tiene():
     con = ge.render_pagina_venue(venue_canonico("Casa Hereje"), [], date(2026, 11, 19), [])
     place = next(d for d in _json_ld(con) if d.get("@type") == "Place")
     assert place["geo"]["latitude"] == -34.914294
-    sin = ge.render_pagina_venue(venue_canonico("Telón Negro Teatro"), [], date(2026, 11, 19), [])
+    sin = ge.render_pagina_venue(venue_canonico("Colibrí Arte y Cultura"), [], date(2026, 11, 19), [])
     place = next(d for d in _json_ld(sin) if d.get("@type") == "Place")
     assert "geo" not in place
