@@ -86,3 +86,29 @@ class SinopsisTests(unittest.TestCase):
     def test_sin_sinopsis_no_hay_parrafo(self):
         html = ge.render_pagina_obra("actuen", [ev()], date(2026, 11, 19))
         self.assertNotIn('class="obra-sinopsis"', html)
+
+
+class GratisYGorraTests(unittest.TestCase):
+    def test_texto_de_la_tarjeta(self):
+        self.assertEqual(ge.texto_precio(ev(titulo="Show a la gorra")), "A la gorra")
+        self.assertEqual(ge.texto_precio(ev(sinopsis="Entrada libre y gratuita")), "Gratis")
+        self.assertEqual(ge.texto_precio(ev(precio_texto="Gratis")), "Gratis")
+        self.assertEqual(ge.texto_precio(ev()), "")
+
+    def test_nunca_asume_gratis(self):
+        self.assertEqual(ge.tipo_precio(ev()), "")
+        self.assertEqual(ge.tipo_precio(ev(precio=5000)), "pago")
+        self.assertEqual(ge.tipo_precio(ev(titulo="Gratitud")), "")
+
+    def test_tarjeta_lleva_data_precio(self):
+        html = ge.render_evento(ev(titulo="Impro a la gorra"))
+        self.assertIn('data-precio="gorra"', html)
+        self.assertIn("A la gorra", html)
+
+    def test_ficha_de_obra_dice_precio_no_informado(self):
+        self.assertIn("Precio no informado", ge.render_evento(ev(), link_obra=False))
+        self.assertNotIn("Precio no informado", ge.render_evento(ev()))
+
+    def test_filtro_solo_si_hay_alguno(self):
+        self.assertIn("Gratis y a la gorra", ge.render_buscador(["teatro"], True))
+        self.assertNotIn("Gratis y a la gorra", ge.render_buscador(["teatro"], False))

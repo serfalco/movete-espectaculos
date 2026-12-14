@@ -34,7 +34,7 @@ from edicion import (
 )
 from imagenes import localizar_imagenes
 from venues import (venue_info, venue_masivo, venue_canonico, venue_slug, venue_instagram, venue_web, venue_imagen,
-                    VENUES_MASIVOS, VENUES_DIRECCIONES)
+                    VENUES_MASIVOS, VENUES_DIRECCIONES, _normalizar)
 
 
 CAT_LABEL = {
@@ -334,15 +334,41 @@ def _precio(ev: dict) -> float | None:
     return p
 
 
+# Gratis / a la gorra: solo lo que lo dice con todas las letras (título,
+# sinopsis o el texto de precio de la fuente). Que falten algunos no importa;
+# que aparezca como gratis uno que no lo es, sí. Lo usa también el mapa.
+_GRATIS = re.compile(r'\b(gratis|gratuit[oa]s?|entrada (libre|liberada)|sin costo|no arancelad[oa]s?)\b')
+_GORRA = re.compile(r'\ba la gorra\b')
+
+
+def modo_gratis(ev: dict) -> str:
+    """'gorra', 'gratis' o '' según el texto del evento (o un precio 0 de la fuente)."""
+    texto = _normalizar(' '.join(str(ev.get(k) or '') for k in
+                                 ('titulo', 'title', 'sinopsis', 'descripcion', 'precio_texto')))
+    if _GORRA.search(texto):
+        return 'gorra'
+    if _GRATIS.search(texto) or _precio(ev) == 0:
+        return 'gratis'
+    return ''
+
+
+def tipo_precio(ev: dict) -> str:
+    """'gorra', 'gratis', 'pago' o '' (sin dato). Nunca se asume gratis."""
+    return modo_gratis(ev) or ('pago' if _precio(ev) else '')
+
+
 def texto_precio(ev: dict) -> str:
-    """'$30.000', 'Gratis' o 'Agotado' para la tarjeta; '' si no hay dato."""
+    """'$30.000', 'Gratis', 'A la gorra' o 'Agotado' para la tarjeta; '' si no hay dato."""
     if ev.get("disponibilidad") == "agotado":
         return "Agotado"
+    modo = modo_gratis(ev)
+    if modo == "gorra":
+        return "A la gorra"
+    if modo == "gratis":
+        return "Gratis"
     p = _precio(ev)
     if p is None:
         return ""
-    if p == 0:
-        return "Gratis"
     moneda = str(ev.get("moneda") or "ARS").upper()
     signo = "$" if moneda == "ARS" else f"{moneda} "
     return signo + f"{p:,.0f}".replace(",", ".")
@@ -379,6 +405,10 @@ def render_evento(ev: dict, link_obra: bool = True) -> str:
     vc = venue_canonico(evento_lugar(ev))
     lugar_html = f'<a href="/en-vivo/sala/{vc["slug"]}/">{lugar}</a>' if vc else lugar
     precio_txt = texto_precio(ev)
+    if not precio_txt and not link_obra:
+        # En la página de la obra se dice explícitamente; en la cartelera
+        # repetirlo en casi todas las tarjetas sería ruido.
+        precio_txt = "Precio no informado"
     precio_html = f'<span class="event-precio" style="font-weight:600">{esc(precio_txt)}</span>' if precio_txt else ""
     meta = " · ".join(p for p in [f"{hora} hs", lugar_html, precio_html] if p.strip())
     # El título lleva a la página propia de la obra (enlazado interno: es lo
@@ -431,7 +461,7 @@ def render_evento(ev: dict, link_obra: bool = True) -> str:
 
     return f"""
     <article class="event-card{' has-media' if imagen else ''}" data-category="{esc(cat)}"
-             data-dia="{f.date().isoformat()}" data-franja="{'tarde' if f.hour < 19 else 'noche'}"
+             data-dia="{f.date().isoformat()}" data-precio="{tipo_precio(ev)}" data-franja="{'tarde' if f.hour < 19 else 'noche'}"
              data-texto="{esc(_texto_busqueda(evento_titulo(ev), datos_lugar['nombre'], cat_label(cat)))}"
              data-titulo="{titulo}" data-inicio="{f.strftime('%Y-%m-%dT%H:%M')}" data-lugar="{lugar}"
              data-direccion="{esc(direccion)}" data-link="{esc(('https://movete.info/en-vivo/obra/' + oslug + '/') if oslug else evento_url(ev))}">
@@ -487,7 +517,8 @@ def render_esta_semana(eventos_semana: list[dict]) -> str:
         )
 
     cats = sorted({ev.get("categoria", "otros") for ev in eventos_semana}, key=cat_label)
-    return render_buscador(cats) + "\n".join(bloques) + _SCRIPT_BUSCADOR
+    hay_gratis = any(modo_gratis(ev) for ev in eventos_semana)
+    return render_buscador(cats, hay_gratis) + "\n".join(bloques) + _SCRIPT_BUSCADOR
 
 
 _ESTILO_BUSCADOR = """
@@ -506,7 +537,7 @@ _ESTILO_BUSCADOR = """
 </style>"""
 
 
-def render_buscador(cats: list[str]) -> str:
+def render_buscador(cats: list[str], hay_gratis: bool = False) -> str:
     """Buscador y filtros combinables (día, horario, categoría) arriba de la
     cartelera. Todo en el navegador: filtra las tarjetas que ya están en la
     página. El estado va en la URL (?q=&dia=&franja=&cat=) para poder
@@ -514,6 +545,13 @@ def render_buscador(cats: list[str]) -> str:
     opciones = "".join(f'<option value="{esc(c)}">{esc(cat_label(c))}</option>' for c in cats)
     select = (f'<select data-f="cat" aria-label="Categoría"><option value="">Todas las categorías</option>'
               f'{opciones}</select>') if len(cats) > 1 else ""
+    # Solo si esta semana hay alguno confirmado: un filtro que siempre da
+    # vacío no sirve.
+    gratis = ("""
+      <div class="buscador-fila" data-grupo="precio" aria-label="Precio">
+        <button type="button" data-v="" aria-pressed="true">Cualquier precio</button>
+        <button type="button" data-v="gratis" aria-pressed="false">Gratis y a la gorra</button>
+      </div>""" if hay_gratis else "")
     return _ESTILO_BUSCADOR + f"""
     <div class="buscador" role="search">
       <input type="search" data-f="q" placeholder="Buscá artista, obra o sala" aria-label="Buscar en la cartelera" autocomplete="off">
@@ -528,7 +566,7 @@ def render_buscador(cats: list[str]) -> str:
         <button type="button" data-v="tarde" aria-pressed="false">Tarde</button>
         <button type="button" data-v="noche" aria-pressed="false">Noche</button>
         {select}
-      </div>
+      </div>{gratis}
       <p class="buscador-cuenta" aria-live="polite"></p>
     </div>
     <p class="empty" data-sin-resultados style="display:none">No hay nada con esos filtros.
@@ -547,7 +585,7 @@ _SCRIPT_BUSCADOR = """
   var select = barra.querySelector('[data-f="cat"]');
   var cuenta = barra.querySelector(".buscador-cuenta");
   var vacio = raiz.querySelector("[data-sin-resultados]");
-  var estado = { q: "", dia: "", franja: "", cat: "" };
+  var estado = { q: "", dia: "", franja: "", cat: "", precio: "" };
 
   function sinAcentos(t) { return t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }
   function iso(d) { return d.toLocaleDateString("en-CA", { timeZone: "America/Argentina/Buenos_Aires" }); }
@@ -569,6 +607,7 @@ _SCRIPT_BUSCADOR = """
       var d = t.getAttribute("data-dia");
       var ok = (!estado.cat || t.getAttribute("data-category") === estado.cat)
         && (!estado.franja || t.getAttribute("data-franja") === estado.franja)
+        && (!estado.precio || /^(gratis|gorra)$/.test(t.getAttribute("data-precio") || ""))
         && (!estado.dia || (estado.dia === "hoy" ? d === hoy : estado.dia === "manana" ? d === manana : esFinde(d) && d >= hoy))
         && palabras.every(function (p) { return (t.getAttribute("data-texto") || "").indexOf(p) !== -1; });
       t.style.display = ok ? "" : "none";
@@ -578,7 +617,7 @@ _SCRIPT_BUSCADOR = """
       var alguna = Array.prototype.some.call(s.querySelectorAll(".event-card[data-dia]"), function (t) { return t.style.display !== "none"; });
       s.style.display = alguna ? "" : "none";
     });
-    var filtrando = estado.q || estado.dia || estado.franja || estado.cat;
+    var filtrando = estado.q || estado.dia || estado.franja || estado.cat || estado.precio;
     cuenta.innerHTML = filtrando ? n + (n === 1 ? " evento" : " eventos") + ' · <button type="button" data-limpiar>limpiar filtros</button>' : tarjetas.length + " eventos esta semana";
     vacio.style.display = n ? "none" : "";
     barra.querySelectorAll("[data-grupo]").forEach(function (g) {
@@ -588,16 +627,16 @@ _SCRIPT_BUSCADOR = """
     });
     try {
       var u = new URL(location.href);
-      ["q", "dia", "franja", "cat"].forEach(function (k) { if (estado[k]) u.searchParams.set(k, estado[k]); else u.searchParams.delete(k); });
+      ["q", "dia", "franja", "cat", "precio"].forEach(function (k) { if (estado[k]) u.searchParams.set(k, estado[k]); else u.searchParams.delete(k); });
       history.replaceState(null, "", u);
     } catch (e) {}
   }
 
-  function limpiar() { estado = { q: "", dia: "", franja: "", cat: "" }; input.value = ""; if (select) select.value = ""; aplicar(); }
+  function limpiar() { estado = { q: "", dia: "", franja: "", cat: "", precio: "" }; input.value = ""; if (select) select.value = ""; aplicar(); }
 
   try {
     var p = new URL(location.href).searchParams;
-    ["q", "dia", "franja", "cat"].forEach(function (k) { estado[k] = p.get(k) || ""; });
+    ["q", "dia", "franja", "cat", "precio"].forEach(function (k) { estado[k] = p.get(k) || ""; });
     input.value = estado.q; if (select) select.value = estado.cat;
   } catch (e) {}
 
