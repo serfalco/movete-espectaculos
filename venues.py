@@ -173,8 +173,10 @@ VENUES_DIRECCIONES = {
     ),
     # Dirección confirmada por Tres (18/11/2026).
     'puerta_b': (
-        'Puerta B', 'Av. Montevideo N° 1609 y 25 de Mayo, Berisso',
+        'Puerta B', 'Av. Montevideo N° 1609 esquina 18, primer piso, Berisso',
         ['puerta b'],
+        # Aproximada: esquina Av. Montevideo y 18, Berisso (dato de Tres), de OSM (14/12/2026).
+        (-34.872391, -57.874329),
     ),
     # planomato.com y la planilla de GPT coinciden (18/11/2026).
     'el_teatro_bar': (
@@ -417,8 +419,10 @@ VENUES_DIRECCIONES = {
         (-34.929745, -57.928470),
     ),
     'entre_pueblos': (
-        'Entre Pueblos', 'Calle 13C N° 372, City Bell, La Plata',
+        'Entre Pueblos', 'Calle 13C N° 372 entre 472 y 473, City Bell, La Plata',
         ['entre pueblos', 'entrepueblos', 'entrepueblos citybell'],
+        # Aproximada: mitad de la cuadra de 13c entre 472 y 473 (dato de Tres), esquinas de OSM (14/12/2026).
+        (-34.868549, -58.044828),
     ),
     'ruda': (
         'RUDA Red Ultrapotente de Amistad', 'Calle 70 N° 1136, La Plata',
@@ -448,8 +452,10 @@ VENUES_DIRECCIONES = {
         (-34.919417, -57.947396),
     ),
     'tcb_berisso': (
-        'TCB - Teatro Comunitario de Berisso', 'Nueva York y Marsella N° 4711, Berisso',
+        'TCB - Teatro Comunitario de Berisso', 'Nueva York y Marsella N° 4711 (esquina 2 y 169), Berisso',
         ['tcb', 'teatro comunitario de berisso', 'tcb berisso'],
+        # Aproximada: esquina 2 y 169, Berisso (dato de Tres), de OSM (14/12/2026).
+        (-34.862130, -57.890530),
     ),
 
     # --- Sumados el 15/09/2026 -------------------------------------------

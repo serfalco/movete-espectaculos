@@ -5,6 +5,13 @@ from generar_edicion import render_evento, render_html
 from venues import venue_info, venue_slug, venue_canonico
 
 
+
+# Una sala con dirección y sin coordenadas, para probar que no se inventan.
+from unittest import mock as _mock
+from venues import VENUES_DIRECCIONES as _VD
+SALA_SIN_COORDENADAS = _mock.patch.dict(
+    _VD, {'_sala_de_prueba': ('Sala de Prueba', 'Calle 7 N° 1, La Plata', ['sala de prueba'])})
+
 class VenueInfoTests(unittest.TestCase):
     def test_aliases_comparten_direccion(self):
         esperado = "Av. 44 N° 496 entre 4 y 5, La Plata"
@@ -125,9 +132,11 @@ class VenueCanonicoTests(unittest.TestCase):
         self.assertIsNotNone(info["lat"])
         self.assertIsNone(venue_canonico("Estadio Único Diego Maradona")["lat"])
 
+    @SALA_SIN_COORDENADAS
     def test_sala_sin_coordenadas_no_las_inventa(self):
-        # Entre Pueblos tiene direccion pero no coordenadas.
-        info = venue_info("Entre Pueblos")
+        # Desde el 14/12/2026 todas las salas reales tienen coordenadas: se
+        # prueba con una sala de mentira que solo tiene dirección.
+        info = venue_info("Sala de Prueba")
         self.assertTrue(info["direccion"])
         self.assertIsNone(info["lat"])
         self.assertIsNone(info["lng"])
@@ -202,20 +211,22 @@ def test_evento_en_sala_confirmada_lleva_geo():
     assert lugar["geo"] == {"@type": "GeoCoordinates", "latitude": -34.923728, "longitude": -57.971826}
 
 
+@SALA_SIN_COORDENADAS
 def test_evento_sin_coordenadas_no_lleva_geo():
     import generar_edicion as ge
-    for lugar in ("Entre Pueblos", "Lugar todavía sin verificar"):
+    for lugar in ("Sala de Prueba", "Lugar todavía sin verificar"):
         ev = {"titulo": "Show", "fecha": "2026-11-20 21:30:00", "lugar": lugar, "categoria": "teatro"}
         data = _json_ld(ge.render_schema_eventos([ev]))[0]
         assert "geo" not in data["itemListElement"][0]["item"]["location"]
 
 
+@SALA_SIN_COORDENADAS
 def test_pagina_de_sala_lleva_geo_solo_si_lo_tiene():
     from datetime import date
     import generar_edicion as ge
     con = ge.render_pagina_venue(venue_canonico("Casa Hereje"), [], date(2026, 11, 19), [])
     place = next(d for d in _json_ld(con) if d.get("@type") == "Place")
     assert place["geo"]["latitude"] == -34.914294
-    sin = ge.render_pagina_venue(venue_canonico("Entre Pueblos"), [], date(2026, 11, 19), [])
+    sin = ge.render_pagina_venue(venue_canonico("Sala de Prueba"), [], date(2026, 11, 19), [])
     place = next(d for d in _json_ld(sin) if d.get("@type") == "Place")
     assert "geo" not in place
