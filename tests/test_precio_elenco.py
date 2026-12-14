@@ -83,9 +83,31 @@ class SinopsisTests(unittest.TestCase):
         x = ge.campos_extra_schema(ev(sinopsis="Una obra sobre la memoria."), "Teatro Abierto")
         self.assertNotIn("memoria", x["description"])
 
-    def test_sin_sinopsis_no_hay_parrafo(self):
-        html = ge.render_pagina_obra("actuen", [ev()], date(2026, 11, 19))
+    def test_sin_sinopsis_va_el_resumen_con_datos(self):
+        html = ge.render_pagina_obra("actuen", [ev(precio=5000)], date(2026, 11, 19))
         self.assertNotIn('class="obra-sinopsis"', html)
+        self.assertIn('class="obra-resumen"', html)
+        self.assertIn("Teatro en La Plata, en Teatro Abierto.", html)
+        self.assertIn("Función: sábado 21/11 a las 21:00.", html)
+        self.assertIn("Entradas desde $5.000.", html)
+
+
+class FichaAccionTests(unittest.TestCase):
+    def test_boton_segun_el_link(self):
+        self.assertEqual(ge.texto_accion(ev()), "Comprar entradas")
+        self.assertEqual(ge.texto_accion(ev(fuente="genda")), "Más información")
+        self.assertEqual(ge.texto_accion(ev(fuente="genda", url="https://instagram.com/sala")),
+                         "Consultar en Instagram")
+        self.assertEqual(ge.texto_accion(ev(url="https://wa.me/5492210000000")), "Reservar por WhatsApp")
+
+    def test_ficha_tiene_boton_y_avisar_error(self):
+        html = ge.render_pagina_obra("actuen", [ev()], date(2026, 11, 19))
+        self.assertIn('>Comprar entradas</a>', html)
+        self.assertIn("Avisar un error", html)
+        self.assertIn("mailto:", html)
+
+    def test_cartelera_sigue_con_el_texto_de_siempre(self):
+        self.assertIn("Entradas y más info", ge.render_evento(ev()))
 
 
 class GratisYGorraTests(unittest.TestCase):

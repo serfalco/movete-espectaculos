@@ -392,6 +392,68 @@ def aviso_horario(ev: dict) -> str:
             + ". Chequealo con la sala.")
 
 
+# Fuentes que son boleterías: su link lleva a comprar.
+_FUENTES_BOLETERIA = {"livepass", "passline", "plateauno", "teatrocerca"}
+CONTACTO_ERRORES = "tresempanadascomedia@gmail.com"
+
+
+def texto_accion(ev: dict) -> str:
+    """Qué hace el botón de la ficha, según adónde lleva el link."""
+    url = str(evento_url(ev) or "").lower()
+    if "wa.me/" in url or "whatsapp" in url:
+        return "Reservar por WhatsApp"
+    if "instagram.com" in url:
+        return "Consultar en Instagram"
+    if ev.get("disponibilidad") == "agotado":
+        return "Ver disponibilidad"
+    if ev.get("fuente") in _FUENTES_BOLETERIA:
+        return "Comprar entradas"
+    if ev.get("fuente") == "alternativa":
+        return "Entradas en Alternativa Teatral"
+    return "Más información"
+
+
+def resumen_obra(titulo: str, eventos_obra: list[dict]) -> str:
+    """Cuando la fuente no trae sinopsis: dos líneas armadas solo con lo que
+    se sabe (rubro, sala, fechas, precio). Nada inventado."""
+    if not eventos_obra:
+        return ""
+    cat = eventos_obra[0].get("categoria", "otros")
+    salas = sorted({venue_info(evento_lugar(e))["nombre"] for e in eventos_obra} - {""})
+    fechas = []
+    for e in sorted(eventos_obra, key=lambda e: e.get("fecha", "")):
+        try:
+            f = parse_fecha(e["fecha"])
+        except Exception:
+            continue
+        txt = f"{_DIAS_SEMANA[f.weekday()]} {f.day}/{f.month} a las {f.strftime('%H:%M')}"
+        if txt not in fechas:
+            fechas.append(txt)
+    rubro = "Actividad cultural" if cat == "otros" else cat_label(cat)
+    partes = [f"{rubro} en La Plata"
+              + (f", en {' y '.join(salas[:2])}" if salas else "") + "."]
+    if fechas:
+        mas = f" y {len(fechas) - 3} más" if len(fechas) > 3 else ""
+        partes.append(("Función: " if len(fechas) == 1 else "Funciones: ")
+                      + ", ".join(fechas[:3]) + mas + ".")
+    precio = next((texto_precio(e) for e in eventos_obra if texto_precio(e)), "")
+    if precio == "Gratis":
+        partes.append("Entrada gratuita.")
+    elif precio == "A la gorra":
+        partes.append("A la gorra.")
+    elif precio and precio != "Agotado":
+        partes.append(f"Entradas desde {precio}.")
+    return " ".join(partes)
+
+
+def link_avisar_error(titulo: str, page_url: str) -> str:
+    asunto = quote_plus(f"Error en MoVeTe: {titulo}").replace("+", "%20")
+    cuerpo = quote_plus(f"Hola, en {page_url} hay algo para corregir: ").replace("+", "%20")
+    return (f'<p class="obra-error" style="font-size:.9em;opacity:.85;margin:18px 0 0">'
+            f'¿Algún dato está mal? <a href="mailto:{CONTACTO_ERRORES}?subject={asunto}&amp;body={cuerpo}">'
+            f'Avisar un error</a></p>')
+
+
 def render_evento(ev: dict, link_obra: bool = True) -> str:
     f = parse_fecha(ev["fecha"])
     cat = ev.get("categoria", "otros")
@@ -423,8 +485,9 @@ def render_evento(ev: dict, link_obra: bool = True) -> str:
         titulo_html = titulo
     ticket_html = ""
     if url and (oslug or not link_obra):
+        accion = texto_accion(ev) if not link_obra else "Entradas y más info"
         ticket_html = (f'\n      <p class="event-ticket"><a class="card-link" href="{url}" '
-                       f'target="_blank" rel="noopener">Entradas y más info →</a></p>')
+                       f'target="_blank" rel="noopener">{esc(accion)} →</a></p>')
     # El elenco va solo en la página de la obra (link_obra=False): en la
     # cartelera alargaría cada tarjeta. Es lo que se muestra del performer del
     # JSON-LD, que Google pide visible en la página.
@@ -2003,13 +2066,26 @@ def render_pagina_obra(slug: str, eventos_obra: list[dict], jueves: date,
         robots = meta_ultima(datos_ultima_funcion(titulo, eventos_obra))
         sinop = next((str(e.get("sinopsis") or "").strip() for e in eventos_obra
                       if str(e.get("sinopsis") or "").strip()), "")
+        if not sinop:
+            # Sin texto de la fuente: el resumen con los datos que sí hay.
+            resumen = resumen_obra(titulo, eventos_obra)
+            if resumen:
+                bloque_intro += (f'<p class="obra-resumen" style="max-width:62ch;margin:14px 0 4px;'
+                                 f'line-height:1.5">{esc(resumen)}</p>')
         if sinop:
             # Las primeras frases del texto de difusión de la sala (lo recorta
             # el scraper): da a la página algo propio que leer y que Google
             # pueda asociar a la obra.
             bloque_intro += (f'<p class="obra-sinopsis" style="max-width:62ch;margin:14px 0 4px;'
                              f'line-height:1.5">{esc(sinop)}</p>')
+        # El botón principal dice qué hace (comprar, reservar, consultar)
+        # y lleva al link de la próxima función.
+        prox = next((e for e in eventos_obra if evento_url(e)), None)
+        if prox:
+            bloque_intro += (f'\n      <p style="margin-top:14px"><a class="button" href="{esc(evento_url(prox))}" '
+                             f'target="_blank" rel="noopener">{esc(texto_accion(prox))}</a></p>')
         bloque_intro += boton_whatsapp(titulo, eventos_obra[0], page_url)
+        bloque_eventos += link_avisar_error(titulo, page_url)
     elif ultima and ultima.get("fecha") and (
             jueves - date.fromisoformat(ultima["fecha"][:10])).days <= DIAS_OBRA_PASADA_INDEXADA:
         titulo = _sin_gritos(titulo_viejo or ultima.get("titulo") or slug.replace("-", " ").capitalize())
