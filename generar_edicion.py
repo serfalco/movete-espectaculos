@@ -1807,7 +1807,8 @@ def render_pagina_venue(venue: dict, eventos_sala: list[dict], jueves: date,
         bloque_mapa=parrafo_sala + bloque_mapa,
         titulo_agenda=esc(titulo_agenda),
         bloque_eventos=(bloque_eventos + render_otros_shows_sala(anteriores)
-                        + faq_html + bloque_mas_para_hacer(rubro_sala)),
+                        + faq_html + bloque_widget_sala(venue.get("slug", ""), eventos_sala)
+                        + bloque_mas_para_hacer(rubro_sala)),
         anio=jueves.year,
     )
 
@@ -2110,6 +2111,15 @@ def boton_whatsapp(titulo: str, ev: dict, page_url: str) -> str:
     href = "https://wa.me/?text=" + quote_plus(texto)
     return (f'\n      <p style="margin-top:14px"><a class="button" href="{esc(href)}" target="_blank" '
             f'rel="noopener" data-share="whatsapp">¿Vamos? Mandalo por WhatsApp</a></p>')
+
+
+def bloque_widget_sala(slug: str, eventos_sala: list[dict]) -> str:
+    """Invita a la sala a mostrar sus funciones en su propia web (/insertar/)."""
+    if not slug or not eventos_sala:
+        return ""
+    return ('<p class="obra-widget" style="margin-top:24px">¿Es tu sala? '
+            f'<a href="/insertar/?sala={esc(slug)}">Mostrá estas funciones en tu web '
+            'con un código gratis →</a></p>')
 
 
 def bloque_mas_para_hacer(cat: str) -> str:
@@ -2772,6 +2782,53 @@ def completar_imagen_de_sala(eventos: list[dict]) -> int:
     return n
 
 
+def datos_widget(eventos: list[dict], hoy: date) -> dict:
+    """Datos de la cartelera insertable (/widget/): funciones de hoy en adelante.
+
+    Lo lee /widget/ (un iframe que otros sitios pegan en su página). Claves
+    cortas para que pese poco: t título, f fecha ISO, s sala, ss slug de la
+    sala (vacío si no está en el catálogo), c rubro, u página de la obra en
+    movete.info, i afiche, g 'gratis'/'gorra'/''.
+    """
+    salida = []
+    for ev in normalizar_categorias(eventos):
+        if ev.get("categoria") == "cine" or not ev.get("fecha"):
+            continue
+        try:
+            f = parse_fecha(ev["fecha"])
+        except Exception:
+            continue
+        if f.date() < hoy:
+            continue
+        oslug = obra_slug(ev)
+        oslug = _ALIAS_OBRA.get(oslug, oslug)
+        vc = venue_canonico(evento_lugar(ev))
+        salida.append({
+            "t": _sin_gritos(evento_titulo(ev)),
+            "f": f.strftime("%Y-%m-%dT%H:%M"),
+            "s": vc["nombre"] if vc else venue_info(evento_lugar(ev))["nombre"],
+            "ss": vc["slug"] if vc else "",
+            "c": ev.get("categoria") or "otros",
+            "u": f"/en-vivo/obra/{oslug}/" if oslug else "/en-vivo/",
+            "i": ev.get("imagen") or "",
+            "g": modo_gratis(ev),
+        })
+    salida.sort(key=lambda e: (e["f"], e["t"]))
+    salas = sorted({(e["ss"], e["s"]) for e in salida if e["ss"]}, key=lambda x: x[1].lower())
+    return {"generado": datetime.now().strftime("%Y-%m-%dT%H:%M"),
+            "salas": [{"slug": a, "nombre": b} for a, b in salas],
+            "eventos": salida}
+
+
+def escribir_datos_widget(eventos: list[dict], root: Path, hoy: date) -> int:
+    destino = root / "widget" / "eventos.json"
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    datos = datos_widget(eventos, hoy)
+    destino.write_text(json.dumps(datos, ensure_ascii=False, separators=(",", ":")),
+                       encoding="utf-8")
+    return len(datos["eventos"])
+
+
 def generar(eventos_json_path: str, output_dir: str, hoy: date | None = None,
             solo_fechada: bool = False, hoy_real: date | None = None,
             afiches_dir: str | Path | None = None, sin_fechada: bool = False) -> dict:
@@ -3013,6 +3070,9 @@ def generar(eventos_json_path: str, output_dir: str, hoy: date | None = None,
         render_pagina_lo_que_se_viene(normalizar_categorias(eventos), jueves),
         encoding="utf-8",
     )
+
+    n_widget = escribir_datos_widget(eventos, out.parent, hoy_real or hoy_argentina())
+    print(f"[widget] {n_widget} funciones en /widget/eventos.json")
 
     n_alias = escribir_redirects_alias(out.parent, alias_total)
     n_retiradas = retirar_ediciones_viejas(out.parent, jueves)
