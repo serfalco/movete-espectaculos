@@ -540,6 +540,92 @@ VENUES_DIRECCIONES = {
         ['la compostera'],
         (-34.921777, -57.942685),
     ),
+    # Salas nuevas de la pasada del 15/12/2026. Coordenadas de OpenStreetMap
+    # (búsqueda por nombre en Overpass o Nominatim por calle y número),
+    # corridas desde GitHub Actions.
+    'el_medio_aljibe': (
+        'El Medio Aljibe', 'Calle 11 N° 1674, entre 66 y 67, La Plata',
+        ['medio aljibe'],
+        (-34.930062, -57.938294),   # OSM: Centro cultural El Medio Aljibe
+    ),
+    'crisoles': (
+        'Crisoles', 'Av. 1, La Plata',
+        ['crisoles'],
+        (-34.903154, -57.952112),   # OSM: Crisoles
+    ),
+    'espacio_crumb': (
+        'Espacio Crumb', 'Diagonal 77 N° 313, La Plata',
+        ['espacio crumb', 'crumb historietas'],
+        (-34.910117, -57.949971),   # OSM: Crumb Historietas
+    ),
+    'club_deportivo_villa_elisa': (
+        'Club Deportivo Villa Elisa', 'Villa Elisa, La Plata',
+        ['club deportivo villa elisa'],
+        (-34.852308, -58.0857),     # OSM: Club Deportivo Villa Elisa
+    ),
+    'parque_civico_berisso': (
+        'Parque Cívico de Berisso', 'Av. Montevideo y 10, Berisso',
+        ['parque civico'],
+        (-34.867758, -57.883388),   # OSM: Parque cívico
+    ),
+    'raices_del_dawson': (
+        'Raíces del Dawson', 'Nueva York y Marsella, Berisso',
+        ['raices del dawson'],
+        (-34.862130, -57.890530),   # misma esquina que TCB (2 y 169)
+    ),
+    'casa_jiron': (
+        'Casa Jirón', 'Calle 59 N° 886, La Plata',
+        ['casa jiron'],
+        (-34.925372, -57.948451),   # Nominatim: Calle 59 886
+    ),
+    'basilica_sagrado_corazon': (
+        'Basílica del Sagrado Corazón de Jesús', 'Diagonal 73 N° 1397, La Plata',
+        ['basilica del sagrado corazon'],
+        (-34.920627, -57.946053),   # OSM: Basílica Sagrado Corazón de Jesús
+    ),
+    'parda': (
+        'Parda', 'Calle 18 N° 1862, entre 70 y 71, La Plata',
+        ['parda cerveza', 'parda'],
+        (-34.939774, -57.941158),   # Nominatim: Calle 18 1862 (dato de Tres)
+    ),
+    # Direcciones que pasó Tres el 15/12/2026; coordenadas de Nominatim por
+    # calle y número, desde GitHub Actions.
+    'pampa_cultural': ('Pampa Cultural', 'Calle 11 N° 1434, La Plata', ['pampa cultural'],
+                       (-34.925948, -57.943722)),
+    'sala_301130': ('Sala 30.11.30', 'Av. 1 N° 407, La Plata', ['30 11 30', '301130'],
+                    (-34.901972, -57.953548)),
+    'cc_buena_vista': ('Centro Cultural Buena Vista', 'Av. 51 N° 1177, La Plata',
+                       ['centro cultural buena vista', 'cc buena vista'], (-34.926025, -57.960967)),
+    'centro_gallego': ('Centro Gallego de La Plata', 'Calle 42 N° 373, La Plata', ['centro gallego'],
+                       (-34.904730, -57.952980)),
+    'progresista_la_loma': ('Centro de Fomento Progresista de La Loma (Espacio Belgrano)',
+                            'Calle 35 N° 1170, La Plata',
+                            ['progresista de la loma', 'espacio belgrano'], (-34.913796, -57.977135)),
+    'rabieta': ('Rabieta', 'Av. 53 N° 704, La Plata', ['rabieta'], (-34.918323, -57.949918)),
+    'calle_uno': ('Calle UNO, Casa de Cultura', 'Av. 1 N° 236, La Plata', ['calle uno'],
+                  (-34.898795, -57.957315)),
+    'cine_teatro_brandsen': ('Cine Teatro Municipal de Brandsen', 'Bv. Sáenz Peña N° 601, Brandsen',
+                             ['brandsen cine teatro', 'cine teatro municipal de brandsen']),
+    # Sin pin: Brandsen queda fuera del mapa de Gran La Plata.
+    'corner_el_bar': ('Corner El Bar', 'Calle 3 N° 1189, La Plata', ['corner el bar'],
+                      (-34.914689, -57.940936)),
+    'celci': ('CELCI (Asociación Pugliese)', 'Calle 62 N° 238, entre 115 y 116, La Plata',
+              ['celci', 'asociacion pugliese'], (-34.915810, -57.931710)),
+    'teatro_misericordia': ('Teatro del Colegio Nuestra Señora de la Misericordia', 'Calle 4 N° 374, La Plata',
+                            ['colegio nuestra senora de la misericordia', 'teatro de la misericordia'],
+                            (-34.903974, -57.957272)),
+    # Esquinas de OSM (Overpass, 15/12/2026), direcciones de Tres.
+    'espacio_beirut': ('Espacio Beirut', 'Calle 5 N° 1600, esquina 65, La Plata', ['espacio beirut'],
+                       (-34.923223, -57.933830)),
+    'pasillo_9': ('Pasillo 9', 'Calle 9 entre 59 y Diagonal 73, La Plata', ['pasillo 9'],
+                  (-34.921522, -57.945328)),   # Aproximada: mitad de cuadra
+    'mush_room': ('Mush Room', 'Diagonal 80 N° 767, entre 2 y 3, La Plata', ['mush room'],
+                  (-34.907785, -57.948947)),   # Aproximada: mitad de cuadra
+    'plaza_moreno': (
+        'Plaza Moreno', 'Calle 12 y 51, La Plata',
+        ['plaza moreno'],
+        (-34.921364, -57.954492),   # el mismo punto de movete-mapa/puntos_partida.py
+    ),
 }
 
 
