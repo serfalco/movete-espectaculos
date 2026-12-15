@@ -122,3 +122,25 @@ def test_titulo_sala_sin_funciones_no_queda_cortado():
 def test_titulo_corto_del_show():
     assert ge._titulo_corto("Edita 2026 - Encuentro de editores") == "Edita 2026"
     assert ge._titulo_corto("Frutilla") == "Frutilla"
+
+
+def test_sala_tiene_preguntas_frecuentes_con_recitales():
+    import json, re
+    venue = {"nombre": "Hipódromo de La Plata", "slug": "hipodromo-de-la-plata",
+             "direccion": "Av. 44 y 115, La Plata", "masivo": True}
+    evs = [{"titulo": "Él Mató a un Policía Motorizado", "fecha": "2026-12-19 21:00:00",
+            "lugar": "Hipódromo de La Plata", "categoria": "musica"}]
+    pagina = ge.render_pagina_venue(venue, evs, ge.date(2026, 12, 17))
+    assert "Preguntas frecuentes" in pagina
+    assert "¿Quién toca en Hipódromo de La Plata y qué recitales vienen?" in pagina
+    assert "Próximos recitales y shows (1)" in pagina
+    faq = [json.loads(m) for m in re.findall(r'<script type="application/ld\+json">(.*?)</script>', pagina, re.S)
+           if '"FAQPage"' in m]
+    assert faq and faq[0]["mainEntity"][0]["acceptedAnswer"]["text"].startswith("Las próximas fechas")
+
+
+def test_sala_sin_funciones_responde_sin_inventar():
+    venue = {"nombre": "La Culturosa", "slug": "la-culturosa", "direccion": ""}
+    pagina = ge.render_pagina_venue(venue, [], ge.date(2026, 12, 17))
+    assert "Por ahora no hay fechas anunciadas" in pagina
+    assert "¿Dónde queda" not in pagina
