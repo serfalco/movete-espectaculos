@@ -102,6 +102,22 @@ class Meta:
         self._ig_esperar(cid)
         return self._llamar("POST", f"{self.ig_id}/media_publish", {"creation_id": cid})["id"]
 
+    def ig_ya_publicado(self, texto: str) -> str | None:
+        """Id de un post reciente de la cuenta con el mismo comienzo de texto.
+
+        Red de seguridad contra duplicados: el 26/11/2026 se perdió
+        publicado.json y el carrusel salió dos veces; una semana después
+        Instagram empezó a bloquear los carruseles. Es una sola consulta.
+        """
+        cabeza = (texto or "").strip().splitlines()[0:1]
+        if not cabeza:
+            return None
+        r = self._llamar("GET", f"{self.ig_id}/media", {"fields": "caption", "limit": "8"})
+        for m in r.get("data") or []:
+            if (m.get("caption") or "").strip().splitlines()[0:1] == cabeza:
+                return m.get("id")
+        return None
+
     def ig_carrusel(self, imagenes: list[str], texto: str) -> str:
         hijos = [self._ig_contenedor(image_url=u, is_carousel_item="true") for u in imagenes[:10]]
         for h in hijos:
@@ -207,17 +223,43 @@ def dentro_de_horario(ahora: datetime) -> bool:
 
 
 def tareas_de_hoy(manifest: dict, hoy: date) -> list[tuple[str, dict]]:
+    """Lo de Instagram que más riesgo tiene de bloqueo (el carrusel) va al
+    final: si Instagram lo frena, lo demás ya salió."""
     tareas = []
     carrusel = manifest.get("carrusel")
-    if carrusel and carrusel.get("publicar") == hoy.isoformat():
-        tareas += [("ig_carrusel", carrusel), ("fb_carrusel", carrusel)]
     reel = manifest.get("reel")
-    if reel and reel.get("publicar") == hoy.isoformat():
-        tareas += [("ig_reel", reel), ("fb_reel", reel)]
     historia = manifest.get("historias", {}).get(hoy.isoformat())
     if historia:
         tareas += [("ig_historia", historia), ("fb_dia", historia)]
+    if reel and reel.get("publicar") == hoy.isoformat():
+        tareas += [("ig_reel", reel), ("fb_reel", reel)]
+    if carrusel and carrusel.get("publicar") == hoy.isoformat():
+        tareas += [("fb_carrusel", carrusel), ("ig_carrusel", carrusel)]
     return tareas
+
+
+# Instagram: "Se bloqueó la acción" (code 4 / subcode 2207051) o "temporalmente
+# bloqueado" (368). Reintentar sobre un bloqueo lo alarga: no se insiste.
+_BLOQUEOS = ('"error_subcode":2207051', '"code":368', '"code":4,')
+PAUSA_IG_DIAS = 6          # tras un bloqueo, nada de feed en IG por casi una semana
+FEED_IG = {"ig_carrusel", "ig_reel"}
+
+
+def es_bloqueo(msg: str) -> bool:
+    return any(b in msg for b in _BLOQUEOS)
+
+
+def pausa_ig_hasta(redes: Path) -> date | None:
+    """La pausa más lejana anotada en los publicado.json de las últimas ediciones."""
+    fechas = []
+    for f in sorted(redes.glob("*/publicado.json"))[-2:]:
+        try:
+            v = json.loads(f.read_text("utf-8")).get("_ig_pausa_hasta")
+            if v:
+                fechas.append(date.fromisoformat(v))
+        except Exception:  # noqa: BLE001
+            pass
+    return max(fechas) if fechas else None
 
 
 def _alertar(msg: str) -> None:
@@ -283,11 +325,24 @@ def main() -> int:
             return 0
     meta = Meta(token, page_id, ig_id, os.environ.get("GRAPH_VERSION", "v23.0").strip() or "v23.0")
 
+    pausa = pausa_ig_hasta(Path(args.redes))
+    feed_ig_hecho = False  # a lo sumo una pieza de feed en IG por corrida
     errores = 0
     for nombre, datos in tareas:
+        if nombre in FEED_IG:
+            if pausa and hoy <= pausa:
+                print(f"[redes] {nombre}: Instagram en pausa hasta {pausa} por un bloqueo; no se intenta.")
+                continue
+            if feed_ig_hecho:
+                print(f"[redes] {nombre}: queda para la próxima corrida (de a un post por vez en IG).")
+                continue
         try:
             archivos = datos.get("imagenes") or [datos.get("imagen") or datos["video"]]
             esperar_publicadas(archivos)
+            if nombre in FEED_IG and (previo := meta.ig_ya_publicado(datos["instagram"])):
+                hechas[nombre] = previo
+                print(f"[redes] {nombre}: ya estaba en Instagram ({previo}), no se repite")
+                continue
             if nombre == "ig_carrusel":
                 pid = meta.ig_carrusel(archivos, datos["instagram"])
             elif nombre == "fb_carrusel":
@@ -302,14 +357,22 @@ def main() -> int:
             else:
                 pid = meta.fb_foto(datos["imagen"], datos["facebook"])
             hechas[nombre] = pid
+            if nombre in FEED_IG:
+                feed_ig_hecho = True
             print(f"[redes] {nombre}: publicado ({pid})")
         except ErrorMeta as e:
-            errores += 1
-            _alertar(f"{nombre} falló: {e}")
+            if nombre.startswith("ig_") and es_bloqueo(str(e)):
+                # No se reintenta hoy, y el feed de IG queda en pausa unos días.
+                hechas[nombre] = f"omitido: Instagram bloqueó la acción ({hoy})"
+                pausa = hoy + timedelta(days=PAUSA_IG_DIAS)
+                estado["_ig_pausa_hasta"] = pausa.isoformat()
+                _alertar(f"Instagram bloqueó {nombre}; feed de IG en pausa hasta {pausa}")
+            else:
+                errores += 1
+                _alertar(f"{nombre} falló: {e}")
         # Se guarda después de cada una: si algo se cae a mitad, lo publicado no se repite.
         ruta_estado.write_text(json.dumps(estado, ensure_ascii=False, indent=1), "utf-8")
     return 1 if errores else 0
-
 
 if __name__ == "__main__":
     sys.exit(main())
