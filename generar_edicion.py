@@ -454,7 +454,10 @@ def link_avisar_error(titulo: str, page_url: str) -> str:
             f'Avisar un error</a></p>')
 
 
-def render_evento(ev: dict, link_obra: bool = True) -> str:
+def render_evento(ev: dict, link_obra: bool = True, vidriera: bool = False) -> str:
+    """vidriera=True: copia de una tarjeta que ya está en la lista por día
+    (Antihéroes). Sale sin data-dia para que el buscador no la cuente dos
+    veces ni la filtre; conserva data-inicio para Agendar/Plan."""
     f = parse_fecha(ev["fecha"])
     cat = ev.get("categoria", "otros")
     titulo = esc(evento_titulo(ev))
@@ -523,8 +526,8 @@ def render_evento(ev: dict, link_obra: bool = True) -> str:
       </div>"""
 
     return f"""
-    <article class="event-card{' has-media' if imagen else ''}" data-category="{esc(cat)}"
-             data-dia="{f.date().isoformat()}" data-precio="{tipo_precio(ev)}" data-franja="{'tarde' if f.hour < 19 else 'noche'}"
+    <article class="event-card{' has-media' if imagen else ''}{' es-vidriera' if vidriera else ''}" data-category="{esc(cat)}"
+             {'' if vidriera else 'data-dia="' + f.date().isoformat() + '" '}data-precio="{tipo_precio(ev)}" data-franja="{'tarde' if f.hour < 19 else 'noche'}"
              data-texto="{esc(_texto_busqueda(evento_titulo(ev), datos_lugar['nombre'], cat_label(cat)))}"
              data-titulo="{titulo}" data-inicio="{f.strftime('%Y-%m-%dT%H:%M')}" data-lugar="{lugar}"
              data-direccion="{esc(direccion)}" data-link="{esc(('https://movete.info/en-vivo/obra/' + oslug + '/') if oslug else evento_url(ev))}">
@@ -758,7 +761,7 @@ def render_lo_que_se_viene(eventos: list[dict], jueves: date) -> str:
             titulo_html = titulo
         cards.append(
             f"""
-            <article class="event-card future" data-category="{esc(cat)}">
+            <article class="event-card future" data-category="{esc(cat)}" data-titulo="{titulo}" data-lugar="{esc(nombre_venue)}">
               <div class="event-card-topline">
                 <p class="event-date">{f.day} {MESES_ABR[f.month]}</p>
                 <p class="pill">{esc(cat_label(cat))}</p>
@@ -818,7 +821,7 @@ def elegir_antiheroes(eventos: list[dict], jueves: date, cuentas: dict, n: int =
 def render_antiheroes(eventos_ah: list[dict]) -> str:
     if not eventos_ah:
         return ""
-    cards = "\n".join(render_evento(ev) for ev in eventos_ah)
+    cards = "\n".join(render_evento(ev, vidriera=True) for ev in eventos_ah)
     return f"""
     <section id="antiheroes" class="section antiheroes" aria-label="Antihéroes de la semana">
       <p class="eyebrow antiheroes-eyebrow">★ Antihéroes de la semana</p>
