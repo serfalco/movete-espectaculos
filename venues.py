@@ -540,6 +540,54 @@ VENUES_DIRECCIONES = {
         ['la compostera'],
         (-34.921777, -57.942685),
     ),
+    # Salas nuevas de la pasada del 15/12/2026. Coordenadas de OpenStreetMap
+    # (búsqueda por nombre en Overpass o Nominatim por calle y número),
+    # corridas desde GitHub Actions.
+    'el_medio_aljibe': (
+        'El Medio Aljibe', 'Calle 11 N° 1674, entre 66 y 67, La Plata',
+        ['medio aljibe'],
+        (-34.930062, -57.938294),   # OSM: Centro cultural El Medio Aljibe
+    ),
+    'crisoles': (
+        'Crisoles', 'Av. 1, La Plata',
+        ['crisoles'],
+        (-34.903154, -57.952112),   # OSM: Crisoles
+    ),
+    'espacio_crumb': (
+        'Espacio Crumb', 'Diagonal 77 N° 313, La Plata',
+        ['espacio crumb', 'crumb historietas'],
+        (-34.910117, -57.949971),   # OSM: Crumb Historietas
+    ),
+    'club_deportivo_villa_elisa': (
+        'Club Deportivo Villa Elisa', 'Villa Elisa, La Plata',
+        ['club deportivo villa elisa'],
+        (-34.852308, -58.0857),     # OSM: Club Deportivo Villa Elisa
+    ),
+    'parque_civico_berisso': (
+        'Parque Cívico de Berisso', 'Av. Montevideo y 10, Berisso',
+        ['parque civico'],
+        (-34.867758, -57.883388),   # OSM: Parque cívico
+    ),
+    'raices_del_dawson': (
+        'Raíces del Dawson', 'Nueva York y Marsella, Berisso',
+        ['raices del dawson'],
+        (-34.862130, -57.890530),   # misma esquina que TCB (2 y 169)
+    ),
+    'casa_jiron': (
+        'Casa Jirón', 'Calle 59 N° 886, La Plata',
+        ['casa jiron'],
+        (-34.925372, -57.948451),   # Nominatim: Calle 59 886
+    ),
+    'basilica_sagrado_corazon': (
+        'Basílica del Sagrado Corazón de Jesús', 'Diagonal 73 N° 1397, La Plata',
+        ['basilica del sagrado corazon'],
+        (-34.920627, -57.946053),   # OSM: Basílica Sagrado Corazón de Jesús
+    ),
+    'plaza_moreno': (
+        'Plaza Moreno', 'Calle 12 y 51, La Plata',
+        ['plaza moreno'],
+        (-34.921364, -57.954492),   # el mismo punto de movete-mapa/puntos_partida.py
+    ),
 }
 
 
