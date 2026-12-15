@@ -1422,8 +1422,10 @@ def generar_sitemap(en_vivo_dir: Path, hoy: date | None = None) -> None:
             if sub.is_dir() and (sub / "index.html").exists():
                 urls.append((f"/cine/sala/{sub.name}/", ""))
 
-    # Páginas por sala (evergreen, indexables)
+    # Páginas por sala (evergreen, indexables) y su directorio
     sala_dir = root / "en-vivo" / "sala"
+    if (sala_dir / "index.html").exists():
+        urls.append(("/en-vivo/sala/", ""))
     if sala_dir.is_dir():
         for sub in sorted(sala_dir.iterdir()):
             if sub.is_dir() and (sub / "index.html").exists():
@@ -2065,7 +2067,8 @@ def elegir_recomendaciones(oslug: str, idx: dict[str, dict], maximo: int = 4) ->
             titulo_dia = f"También el {_DIAS_SEMANA[d.weekday()]} {d.day}/{d.month}"
         except ValueError:
             titulo_dia = "También ese día"
-        tomar(titulo_dia, (o for o in otros if dia in o["dias"]), cuando=lambda o: o["sala"])
+        tomar(titulo_dia, (o for o in otros if dia in o["dias"]),
+              cuando=lambda o: o["sala"] if o["sala"] not in ("", "La Plata") else o["cuando"])
     if yo["sala_slug"]:
         tomar(f"Más en {yo['sala']}", (o for o in otros if o["sala_slug"] == yo["sala_slug"]))
     if yo["geo"]:
@@ -2125,6 +2128,7 @@ def bloque_mas_para_hacer(cat: str) -> str:
         ("/en-vivo/hoy/", "Qué hacer hoy en La Plata"),
         ("/en-vivo/fin-de-semana/", "Qué hacer este fin de semana"),
         ("/en-vivo/gratis/", "Gratis y a la gorra en La Plata"),
+        ("/en-vivo/sala/", "Salas y espacios culturales de La Plata"),
         ("/", "Agenda cultural de La Plata"),
     ]
     items = "".join(f'<li><a href="{u}">{esc(t)} →</a></li>' for u, t in enlaces)
@@ -2680,6 +2684,50 @@ def escribir_paginas_agenda(eventos: list[dict], out: Path, hoy: date | None = N
     return salidas
 
 
+def render_indice_salas(salas: list[dict], jueves: date) -> str:
+    """Directorio /en-vivo/sala/: todas las salas con página, en orden
+    alfabético (sin preferencia por ninguna), primero las que tienen
+    funciones anunciadas. Página fija para "salas de teatro en La Plata"."""
+    def fila(v: dict) -> str:
+        n = v.get("n", 0)
+        cuenta = f' · <strong>{n} {"función" if n == 1 else "funciones"}</strong>' if n else ""
+        dire = re.sub(r",?\s*La Plata\s*$", "", v.get("direccion") or "").strip(" ,")
+        return (f'<li><a href="/en-vivo/sala/{esc(v["slug"])}/">{esc(v["nombre"])}</a>'
+                f'{(" · " + esc(dire)) if dire else ""}{cuenta}</li>')
+    orden = lambda v: _normalizar(v["nombre"])
+    con = sorted((v for v in salas if v.get("n")), key=orden)
+    sin = sorted((v for v in salas if not v.get("n")), key=orden)
+    cuerpo = ""
+    if con:
+        cuerpo += ('<h2>Con funciones anunciadas</h2>'
+                   f'<ul class="salas-lista" style="line-height:1.8">{"".join(fila(v) for v in con)}</ul>')
+    if sin:
+        cuerpo += ('<h2 style="margin-top:28px">Sin funciones anunciadas por ahora</h2>'
+                   f'<ul class="salas-lista" style="line-height:1.8">{"".join(fila(v) for v in sin)}</ul>')
+    total = len(salas)
+    page_url = "https://movete.info/en-vivo/sala/"
+    accesos = ('<p class="home-lead">Teatros, centros culturales, bares con música en vivo y espacios '
+               f'del Gran La Plata: {total} salas, cada una con su cartelera, dirección y mapa.</p>'
+               '\n      <p class="venue-social"><a href="/mapa/">Ver en el mapa →</a> · '
+               '<a href="/en-vivo/hoy/">Qué hay hoy</a> · <a href="/en-vivo/city-bell/">City Bell y Gonnet</a></p>')
+    schema = schema_migas(list(MIGAS_BASE) + [("Salas", page_url)])
+    return PLANTILLA_VENUE.format(
+        page_title=esc("Salas de teatro y espacios culturales de La Plata · MoVeTe"),
+        page_description=esc(recortar_desc(
+            f"Las {total} salas de teatro, centros culturales y espacios de música en vivo de La Plata, "
+            "con su cartelera, dirección y próximas funciones.")),
+        page_url=esc(page_url),
+        og_image="https://movete.info/assets/images/cartelera-en-vivo.jpg",
+        bloque_schema=schema,
+        eyebrow="La Plata · Directorio",
+        h1="Salas y espacios culturales de La Plata",
+        bloque_mapa=accesos,
+        titulo_agenda="Todas las salas",
+        bloque_eventos=cuerpo,
+        anio=jueves.year,
+    )
+
+
 def render_pagina_lo_que_se_viene(eventos: list[dict], jueves: date) -> str:
     """Página evergreen con TODOS los grandes shows anunciados (venues masivos,
     fechas futuras): /en-vivo/lo-que-se-viene/. Imán de SEO para 'recitales La Plata'."""
@@ -2944,6 +2992,19 @@ def generar(eventos_json_path: str, output_dir: str, hoy: date | None = None,
                 (d / "index.html").write_text(
                     render_pagina_venue(catalogo[d.name], [], jueves,
                                         anteriores_por_sala.get(d.name, [])[:40]), encoding="utf-8")
+
+    # Directorio de salas: /en-vivo/sala/
+    if sala_root.is_dir():
+        salas_idx = []
+        for d in sorted(sala_root.iterdir()):
+            if not (d.is_dir() and (d / "index.html").exists()):
+                continue
+            v = (eventos_por_sala.get(d.name) or {}).get("venue") or catalogo.get(d.name)
+            if not v:
+                continue
+            salas_idx.append({"slug": d.name, "nombre": v["nombre"], "direccion": v.get("direccion", ""),
+                              "n": len((eventos_por_sala.get(d.name) or {}).get("eventos", []))})
+        (sala_root / "index.html").write_text(render_indice_salas(salas_idx, jueves), encoding="utf-8")
 
     # Página evergreen "Lo que se viene" (grandes shows anticipados)
     lqsv_dir = out / "lo-que-se-viene"
