@@ -121,7 +121,7 @@ class PublicarTests(unittest.TestCase):
     def test_el_jueves_toca_carrusel_e_historia_y_el_viernes_solo_historia(self):
         jue = [n for n, _ in pr.tareas_de_hoy(self.MANIFEST, date(2026, 11, 5))]
         vie = [n for n, _ in pr.tareas_de_hoy(self.MANIFEST, date(2026, 11, 6))]
-        self.assertEqual(jue, ["ig_carrusel", "fb_carrusel", "ig_reel", "fb_reel", "ig_historia", "fb_dia"])
+        self.assertEqual(jue, ["ig_historia", "fb_dia", "ig_reel", "fb_reel", "fb_carrusel", "ig_carrusel"])
         self.assertEqual(vie, ["ig_historia", "fb_dia"])
 
     def _carpeta(self, tmp):
@@ -162,14 +162,76 @@ class PublicarTests(unittest.TestCase):
                  mock.patch.object(pr.urllib.request, "urlopen", mock.MagicMock()), \
                  mock.patch("sys.argv", ["x", "--redes", tmp, "--hoy", "2026-11-05"]):
                 self.assertEqual(pr.main(), 0)
+                hechas1 = json.loads((carpeta / "publicado.json").read_text("utf-8"))["2026-11-05"]
+                self.assertNotIn("ig_carrusel", hechas1)  # de a un post de feed por corrida en IG
+                self.assertEqual(pr.main(), 0)  # corrida de la tarde: sale el carrusel de IG
                 primeras = len(llamadas)
-                self.assertEqual(pr.main(), 0)  # segunda corrida del mismo día
+                self.assertEqual(pr.main(), 0)  # tercera corrida del mismo día
             self.assertEqual(len(llamadas), primeras)
             hechas = json.loads((carpeta / "publicado.json").read_text("utf-8"))["2026-11-05"]
             self.assertEqual(set(hechas), {"ig_carrusel", "fb_carrusel", "ig_reel", "fb_reel",
                                            "ig_historia", "fb_dia"})
             self.assertIn(("POST", "ig/media_publish"), llamadas)
             self.assertIn(("POST", "page/feed"), llamadas)
+
+    def _correr_con(self, falso, tmp):
+        env = {"META_TOKEN": "t", "META_PAGE_ID": "page", "META_IG_ID": "ig"}
+        with mock.patch.dict(os.environ, env, clear=True), \
+             mock.patch.object(pr.Meta, "_llamar", falso), \
+             mock.patch.object(pr, "esperar_publicadas", lambda urls: None), \
+             mock.patch.object(pr.urllib.request, "urlopen", mock.MagicMock()), \
+             mock.patch("sys.argv", ["x", "--redes", tmp, "--hoy", "2026-11-05"]):
+            return pr.main()
+
+    def test_bloqueo_de_instagram_no_se_reintenta_y_pausa_el_feed(self):
+        publicaciones = []
+
+        def falso(self, metodo, ruta, datos=None, token=None):
+            if metodo == "GET" and (datos or {}).get("fields") == "access_token":
+                return {"access_token": "tp"}
+            if metodo == "GET":
+                return {"status_code": "FINISHED"}
+            if (datos or {}).get("upload_phase") == "start":
+                return {"video_id": "v1", "upload_url": "https://rupload.example/v1"}
+            if ruta == "ig/media_publish":
+                publicaciones.append(ruta)
+                if len(publicaciones) == 2:  # historia OK, el reel se bloquea
+                    raise pr.ErrorMeta('POST ig/media_publish: HTTP 403 {"error":{"code":4,'
+                                       '"error_subcode":2207051}}')
+            return {"id": "x"}
+
+        with tempfile.TemporaryDirectory() as tmp:
+            carpeta = self._carpeta(tmp)
+            self.assertEqual(self._correr_con(falso, tmp), 0)  # un bloqueo no pone el workflow en rojo
+            self._correr_con(falso, tmp)
+            estado = json.loads((carpeta / "publicado.json").read_text("utf-8"))
+            self.assertTrue(estado["2026-11-05"]["ig_reel"].startswith("omitido"))
+            self.assertNotIn("ig_carrusel", estado["2026-11-05"])  # en pausa, ni se intenta
+            self.assertEqual(estado["_ig_pausa_hasta"], "2026-11-11")
+            self.assertEqual(len(publicaciones), 2)
+
+    def test_no_repite_un_post_que_ya_esta_en_instagram(self):
+        publicaciones = []
+
+        def falso(self, metodo, ruta, datos=None, token=None):
+            if metodo == "GET" and ruta == "ig/media":
+                return {"data": [{"id": "viejo", "caption": "ig\n#LaPlata"}]}
+            if metodo == "GET" and (datos or {}).get("fields") == "access_token":
+                return {"access_token": "tp"}
+            if metodo == "GET":
+                return {"status_code": "FINISHED"}
+            if (datos or {}).get("upload_phase") == "start":
+                return {"video_id": "v1", "upload_url": "https://rupload.example/v1"}
+            if ruta == "ig/media_publish":
+                publicaciones.append(ruta)
+            return {"id": "x"}
+
+        with tempfile.TemporaryDirectory() as tmp:
+            carpeta = self._carpeta(tmp)
+            self._correr_con(falso, tmp)
+            hechas = json.loads((carpeta / "publicado.json").read_text("utf-8"))["2026-11-05"]
+            self.assertEqual(hechas["ig_reel"], "viejo")
+            self.assertEqual(len(publicaciones), 1)  # solo la historia
 
 
 if __name__ == "__main__":
