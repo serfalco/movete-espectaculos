@@ -1670,6 +1670,64 @@ def texto_sala(nombre: str, direccion: str, eventos_sala: list[dict],
     return f'<p class="lead sala-texto">{esc(texto)}</p>', (orden[0] if orden else "")
 
 
+def preguntas_sala(nombre: str, direccion: str, eventos_sala: list[dict],
+                   rubro: str, web: str, masivo: bool) -> tuple[str, str]:
+    """Preguntas frecuentes de la sala, con las palabras que usa la gente al
+    buscarla. Search Console (dic/2026): "quién toca hoy en el hipódromo de la
+    plata", "hipódromo de la plata recitales", "pasaje dardo rocha
+    actividades" quedaban en posición 20-29 porque la página no decía nada de
+    eso. Solo con datos que ya tenemos; nada de "hoy", porque la página se
+    regenera unas veces por semana. Devuelve (html, schema FAQPage)."""
+    musica = masivo or rubro == "musica"
+    pares = []
+    if musica:
+        pregunta = f"¿Quién toca en {nombre} y qué recitales vienen?"
+    else:
+        pregunta = f"¿Qué hay en {nombre} y qué actividades vienen?"
+    if eventos_sala:
+        vistos, lista = set(), []
+        for ev in eventos_sala:
+            t = _sin_gritos((ev.get("titulo") or "").strip())
+            if not t or t.lower() in vistos:
+                continue
+            vistos.add(t.lower())
+            cuando = _fecha_corta(ev)
+            lista.append(f"{t} ({cuando})" if cuando else t)
+            if len(lista) == 4:
+                break
+        resp = ("Las próximas fechas anunciadas son: " + "; ".join(lista)
+                + ". La lista completa, con horarios y entradas, está arriba.")
+    else:
+        resp = ("Por ahora no hay fechas anunciadas. Esta página se actualiza "
+                "todas las semanas con lo que publica la sala.")
+    pares.append((pregunta, resp))
+    if direccion:
+        pares.append((f"¿Dónde queda {nombre} y cómo llegar?",
+                      f"{nombre} queda en {direccion}. El botón «Cómo llegar» "
+                      "abre el recorrido en Google Maps."))
+    resp = ("Cada función tiene su botón de entradas o reserva, que lleva a la "
+            "venta oficial.")
+    if web:
+        resp += f" También podés consultar la web oficial de {nombre}."
+    pares.append((f"¿Dónde se compran las entradas para {nombre}?", resp))
+    pares.append((f"¿Qué hay para hacer este fin de semana en La Plata?",
+                  "En la sección Este finde de MoVeTe están todos los shows, "
+                  "recitales y obras de viernes a domingo."))
+
+    items = "".join(f"<dt><strong>{esc(q)}</strong></dt><dd style=\"margin:4px 0 14px\">{esc(a)}</dd>"
+                    for q, a in pares)
+    items = items.replace(esc("En la sección Este finde de MoVeTe"),
+                          'En la sección <a href="/en-vivo/fin-de-semana/">Este finde</a> de MoVeTe')
+    html_faq = ('<h2 style="margin-top:28px">Preguntas frecuentes</h2>'
+                f'<dl class="sala-faq" style="line-height:1.5;max-width:62ch">{items}</dl>')
+    data = {"@context": "https://schema.org", "@type": "FAQPage",
+            "mainEntity": [{"@type": "Question", "name": q,
+                            "acceptedAnswer": {"@type": "Answer", "text": a}}
+                           for q, a in pares]}
+    schema = '<script type="application/ld+json">' + json.dumps(data, ensure_ascii=False) + "</script>"
+    return html_faq, schema
+
+
 def render_pagina_venue(venue: dict, eventos_sala: list[dict], jueves: date,
                         anteriores: list[dict] | None = None) -> str:
     """Pagina evergreen de una sala: /en-vivo/sala/<slug>/."""
@@ -1710,9 +1768,11 @@ def render_pagina_venue(venue: dict, eventos_sala: list[dict], jueves: date,
             f' target="_blank" rel="noopener">Instagram @{esc(handle)}</a></p>'
         )
 
+    musica = bool(venue.get("masivo")) or rubro_sala == "musica"
     if eventos_sala:
         bloque_eventos = "".join(render_evento(e) for e in eventos_sala)
-        titulo_agenda = f"Próximas funciones ({n})"
+        titulo_agenda = (f"Próximos recitales y shows ({n})" if musica
+                         else f"Próximas funciones ({n})")
     else:
         bloque_eventos = ('<p class="empty">Por ahora no hay funciones cargadas en '
                           'esta sala. Volvé a mirar la semana que viene.</p>')
@@ -1730,6 +1790,9 @@ def render_pagina_venue(venue: dict, eventos_sala: list[dict], jueves: date,
     if eventos_sala:
         schema += render_schema_eventos(eventos_sala)
     schema += schema_migas(MIGAS_BASE + [(nombre, page_url)])
+    faq_html, faq_schema = preguntas_sala(nombre, direccion, eventos_sala, rubro_sala,
+                                          web, bool(venue.get("masivo")))
+    schema += faq_schema
 
     return PLANTILLA_VENUE.format(
         page_title=esc(page_title),
@@ -1742,7 +1805,7 @@ def render_pagina_venue(venue: dict, eventos_sala: list[dict], jueves: date,
         bloque_mapa=parrafo_sala + bloque_mapa,
         titulo_agenda=esc(titulo_agenda),
         bloque_eventos=(bloque_eventos + render_otros_shows_sala(anteriores)
-                        + bloque_mas_para_hacer(rubro_sala)),
+                        + faq_html + bloque_mas_para_hacer(rubro_sala)),
         anio=jueves.year,
     )
 
