@@ -2001,6 +2001,97 @@ _CAT_ENLACE = {
 }
 
 
+# Recomendaciones en la ficha de un show activo. Quien llega de Google a una
+# obra puntual se iba sin ver nada más: acá se le muestran otros shows del
+# mismo día, de la misma sala, de salas a pocas cuadras y del mismo rubro.
+# Sin elegir a mano: todo sale de los datos, con el mismo orden para todos.
+
+def _distancia_m(a: tuple, b: tuple) -> float:
+    from math import asin, cos, radians, sin, sqrt
+    lat1, lng1, lat2, lng2 = map(radians, (a[0], a[1], b[0], b[1]))
+    h = sin((lat2 - lat1) / 2) ** 2 + cos(lat1) * cos(lat2) * sin((lng2 - lng1) / 2) ** 2
+    return 2 * 6371000 * asin(sqrt(h))
+
+
+def indice_recomendaciones(eventos_por_obra: dict[str, list[dict]],
+                           titulos: dict[str, str] | None = None) -> dict[str, dict]:
+    """Resumen de cada obra activa para cruzarlas entre sí."""
+    titulos = titulos or {}
+    idx = {}
+    for oslug, evs in eventos_por_obra.items():
+        evs = sorted(evs, key=lambda e: e.get("fecha", ""))
+        primera = evs[0]
+        vi = venue_info(evento_lugar(primera))
+        vc = venue_canonico(evento_lugar(primera)) or {}
+        idx[oslug] = {
+            "slug": oslug,
+            "titulo": _sin_gritos(titulos.get(oslug) or evento_titulo(primera)),
+            "categoria": primera.get("categoria", "otros"),
+            "sala": vi["nombre"],
+            "sala_slug": vc.get("slug", ""),
+            "geo": (vi["lat"], vi["lng"]) if vi.get("lat") is not None else None,
+            "dias": sorted({(e.get("fecha") or "")[:10] for e in evs if e.get("fecha")}),
+            "orden": primera.get("fecha", ""),
+            "cuando": _fecha_corta(primera),
+        }
+    return idx
+
+
+def elegir_recomendaciones(oslug: str, idx: dict[str, dict], maximo: int = 4) -> list[tuple[str, list[dict]]]:
+    """Bloques (título, shows) para la ficha de `oslug`; ningún show se repite."""
+    yo = idx.get(oslug)
+    if not yo:
+        return []
+    otros = sorted((o for s, o in idx.items() if s != oslug), key=lambda o: (o["orden"], o["slug"]))
+    usados: set[str] = set()
+    bloques = []
+
+    def tomar(titulo: str, candidatos, cuando=None):
+        lista = []
+        for o in candidatos:
+            if o["slug"] in usados:
+                continue
+            lista.append(dict(o, cuando=cuando(o) if cuando else o["cuando"]))
+            usados.add(o["slug"])
+            if len(lista) == maximo:
+                break
+        if lista:
+            bloques.append((titulo, lista))
+
+    dia = yo["dias"][0] if yo["dias"] else ""
+    if dia:
+        try:
+            d = date.fromisoformat(dia)
+            titulo_dia = f"También el {_DIAS_SEMANA[d.weekday()]} {d.day}/{d.month}"
+        except ValueError:
+            titulo_dia = "También ese día"
+        tomar(titulo_dia, (o for o in otros if dia in o["dias"]), cuando=lambda o: o["sala"])
+    if yo["sala_slug"]:
+        tomar(f"Más en {yo['sala']}", (o for o in otros if o["sala_slug"] == yo["sala_slug"]))
+    if yo["geo"]:
+        cerca = sorted(((round(_distancia_m(yo["geo"], o["geo"])), o) for o in otros
+                        if o["geo"] and o["sala_slug"] != yo["sala_slug"]),
+                       key=lambda t: (t[0], t[1]["orden"]))
+        cerca = [dict(o, _m=m) for m, o in cerca if m <= 1000]
+        tomar("Cerca, a menos de 10 cuadras", cerca,
+              cuando=lambda o: f"{o['cuando']} · {o['sala']} · a {max(1, round(o['_m'] / 100))} cuadras")
+    if yo["categoria"] in _CAT_ENLACE:
+        tomar(_CAT_ENLACE[yo["categoria"]],
+              (o for o in otros if o["categoria"] == yo["categoria"]))
+    return bloques
+
+
+def render_recomendaciones(bloques: list[tuple[str, list[dict]]]) -> str:
+    out = []
+    for titulo, lista in bloques:
+        items = "".join(
+            f'<li><a href="/en-vivo/obra/{esc(o["slug"])}/" data-reco="1">{esc(o["titulo"])}</a>'
+            f' · {esc(o["cuando"])}</li>' for o in lista)
+        out.append(f'<h2 style="margin-top:28px">{esc(titulo)}</h2>'
+                   f'<ul class="obra-reco" style="line-height:1.7">{items}</ul>')
+    return "".join(out)
+
+
 def boton_whatsapp(titulo: str, ev: dict, page_url: str) -> str:
     """Botón grande para mandar el show por WhatsApp. Las visitas directas
     (sin referer) ya son ~20 % del total y casi todas vienen de links
@@ -2033,6 +2124,7 @@ def bloque_mas_para_hacer(cat: str) -> str:
     enlaces += [
         ("/en-vivo/hoy/", "Qué hacer hoy en La Plata"),
         ("/en-vivo/fin-de-semana/", "Qué hacer este fin de semana"),
+        ("/en-vivo/gratis/", "Gratis y a la gorra en La Plata"),
         ("/", "Agenda cultural de La Plata"),
     ]
     items = "".join(f'<li><a href="{u}">{esc(t)} →</a></li>' for u, t in enlaces)
@@ -2071,7 +2163,8 @@ def bloque_sponsor_comedia(eventos_obra: list[dict]) -> str:
 def render_pagina_obra(slug: str, eventos_obra: list[dict], jueves: date,
                        titulo_viejo: str = "", titulo_principal: str = "",
                        alias_de: str = "", ultima: dict | None = None,
-                       parecidos: list[dict] | None = None) -> str:
+                       parecidos: list[dict] | None = None,
+                       recomendados: str = "") -> str:
     """Página propia de una obra/show: /en-vivo/obra/<slug>/.
 
     Con funciones: todas las fechas y salas, JSON-LD Event por función.
@@ -2110,6 +2203,7 @@ def render_pagina_obra(slug: str, eventos_obra: list[dict], jueves: date,
                    render_evento(e, link_obra=False), flags=re.S).replace(" has-media", "")
             for e in eventos_obra)
         bloque_eventos += bloque_sponsor_comedia(eventos_obra)
+        bloque_eventos += recomendados
         bloque_eventos += bloque_mas_para_hacer(cat)
         schema = render_schema_eventos(eventos_obra, con_elenco=True)
         imagen = next((str(e.get("imagen") or "").strip() for e in eventos_obra
@@ -2331,8 +2425,20 @@ def elegir_planes(eventos: list[dict], maximo: int = 10) -> list[dict]:
     return sorted(elegidos, key=lambda e: e.get("fecha", ""))
 
 
+_ZONA_NORTE = re.compile(r"\b(city bell|gonnet|villa elisa)\b")
+
+
+def es_zona_norte(ev: dict) -> bool:
+    """City Bell, Gonnet o Villa Elisa, según la dirección confirmada de la sala
+    o el lugar que trae la fuente."""
+    lugar = evento_lugar(ev)
+    texto = _normalizar(lugar + " " + venue_info(lugar)["direccion"])
+    return bool(_ZONA_NORTE.search(texto))
+
+
 def render_pagina_agenda(tipo: str, eventos: list[dict], hoy: date) -> str:
-    """tipo 'hoy' (los próximos 7 días, empezando por hoy) o 'fin-de-semana'."""
+    """tipo 'hoy' (los próximos 7 días, empezando por hoy), 'fin-de-semana',
+    'gratis' o 'city-bell' (los próximos 30 días)."""
     eventos = [e for e in normalizar_categorias(eventos)
                if e.get("categoria") != "cine" and e.get("fecha")]
     if tipo == "hoy":
@@ -2344,6 +2450,28 @@ def render_pagina_agenda(tipo: str, eventos: list[dict], hoy: date) -> str:
                  "Más abajo, lo de los próximos días.")
         titulo_agenda = "Agenda día por día"
         otro = '<a href="/en-vivo/fin-de-semana/">Ver este fin de semana →</a>'
+    elif tipo == "gratis":
+        # "Espectáculos gratis en La Plata": solo lo que la fuente dice que es
+        # gratis o a la gorra (modo_gratis). Precio sin dato NO cuenta.
+        dias = [hoy + timedelta(days=i) for i in range(30)]
+        eventos = [e for e in eventos if modo_gratis(e)]
+        page_title = "Espectáculos gratis y a la gorra en La Plata · MoVeTe"
+        h1 = "Gratis y a la gorra en La Plata"
+        eyebrow = "La Plata · Salir sin gastar"
+        intro = ("Shows, recitales, teatro y actividades gratuitas o a la gorra en La Plata "
+                 "durante el próximo mes. Solo aparece lo que la sala anuncia como gratis o a la gorra.")
+        titulo_agenda = "Día por día"
+        otro = '<a href="/en-vivo/hoy/">Ver todo lo de hoy →</a>'
+    elif tipo == "city-bell":
+        dias = [hoy + timedelta(days=i) for i in range(30)]
+        eventos = [e for e in eventos if es_zona_norte(e)]
+        page_title = "Qué hacer en City Bell, Gonnet y Villa Elisa · MoVeTe"
+        h1 = "Qué hacer en City Bell, Gonnet y Villa Elisa"
+        eyebrow = "La Plata · Zona norte"
+        intro = ("Teatro, música en vivo y salidas en City Bell, Gonnet y Villa Elisa "
+                 "durante el próximo mes.")
+        titulo_agenda = "Día por día"
+        otro = '<a href="/mapa/city-bell/">Ver en el mapa →</a>'
     else:
         dias = dias_finde(hoy)
         v, sab, dom = dias
@@ -2376,7 +2504,13 @@ def render_pagina_agenda(tipo: str, eventos: list[dict], hoy: date) -> str:
                        f'\n        <div class="grid cards">{filas}</div>\n      </section>\n' + bloques)
             og_image = next((str(e.get("imagen_grande") or "").strip() for e in planes
                              if str(e.get("imagen_grande") or "").strip()), og_image)
-    if tipo == "hoy":
+    if tipo == "gratis":
+        page_description = (f"{n} espectáculos gratis y a la gorra en La Plata este mes: teatro, "
+                            "recitales, stand up y actividades, con día, hora y sala.")
+    elif tipo == "city-bell":
+        page_description = (f"{n} funciones en City Bell, Gonnet y Villa Elisa este mes: teatro, "
+                            "música en vivo y salidas, con día, hora y sala.")
+    elif tipo == "hoy":
         page_description = (f"Qué hacer hoy en La Plata: {n} funciones de teatro, música en vivo, "
                             "stand up y más para hoy y los próximos días. Horarios, salas y entradas.")
     else:
@@ -2389,7 +2523,8 @@ def render_pagina_agenda(tipo: str, eventos: list[dict], hoy: date) -> str:
     cuerpo += _SCRIPT_DIAS_PASADOS
     accesos = (f'<p class="home-lead">{esc(intro)}</p>\n      <p class="venue-social">{otro} · '
                '<a href="/en-vivo/teatro/">Teatro</a> · <a href="/en-vivo/musica/">Recitales</a> · '
-               '<a href="/en-vivo/stand-up/">Stand up</a> · <a href="/cine/">Cine</a></p>')
+               '<a href="/en-vivo/stand-up/">Stand up</a> · <a href="/en-vivo/gratis/">Gratis</a> · '
+               '<a href="/cine/">Cine</a></p>')
     page_url = f"https://movete.info/en-vivo/{tipo}/"
     html_doc = PLANTILLA_VENUE.format(
         page_title=esc(page_title),
@@ -2537,7 +2672,7 @@ def escribir_paginas_agenda(eventos: list[dict], out: Path, hoy: date | None = N
         destino.parent.mkdir(parents=True, exist_ok=True)
         destino.write_text(render_pagina_temporada(slug, eventos, hoy), encoding="utf-8")
         salidas.append(str(destino))
-    for tipo in ("hoy", "fin-de-semana"):
+    for tipo in ("hoy", "fin-de-semana", "gratis", "city-bell"):
         destino = out / tipo / "index.html"
         destino.parent.mkdir(parents=True, exist_ok=True)
         destino.write_text(render_pagina_agenda(tipo, eventos, hoy), encoding="utf-8")
@@ -2721,13 +2856,16 @@ def generar(eventos_json_path: str, output_dir: str, hoy: date | None = None,
         base = _obra_slug_base(ev)
         if base and base not in titulos_por_slug:
             titulos_por_slug[base] = evento_titulo(ev)
+    idx_reco = indice_recomendaciones(eventos_por_obra, titulos_por_slug)
     for oslug, evs in eventos_por_obra.items():
         evs = sorted(evs, key=lambda e: e.get("fecha", ""))
         destino = obra_root / oslug / "index.html"
         destino.parent.mkdir(parents=True, exist_ok=True)
         destino.write_text(
             render_pagina_obra(oslug, evs, jueves,
-                               titulo_principal=titulos_por_slug.get(oslug, "")),
+                               titulo_principal=titulos_por_slug.get(oslug, ""),
+                               recomendados=render_recomendaciones(
+                                   elegir_recomendaciones(oslug, idx_reco))),
             encoding="utf-8")
         salidas_obra.append(str(destino))
     # Variantes del mismo show: la URL sigue existiendo, sin indexar, y manda
