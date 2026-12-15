@@ -583,6 +583,13 @@ VENUES_DIRECCIONES = {
         ['basilica del sagrado corazon'],
         (-34.920627, -57.946053),   # OSM: Basílica Sagrado Corazón de Jesús
     ),
+    'parda': (
+        'Parda', 'Calle 18 entre 70 y 71, La Plata',
+        ['parda cerveza', 'parda'],
+        # Aproximada: mitad de cuadra entre las esquinas 18-70 y 18-71 de OSM
+        # (Overpass, 15/12/2026). Dirección pasada por Tres.
+        (-34.940043, -57.940931),
+    ),
     'plaza_moreno': (
         'Plaza Moreno', 'Calle 12 y 51, La Plata',
         ['plaza moreno'],
