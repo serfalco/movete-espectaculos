@@ -446,12 +446,22 @@ def resumen_obra(titulo: str, eventos_obra: list[dict]) -> str:
     return " ".join(partes)
 
 
-def link_avisar_error(titulo: str, page_url: str) -> str:
+def link_avisar_error(titulo: str, page_url: str, hoy: date | None = None) -> str:
+    """Pie de la ficha: fecha en que se revisaron los datos, avisar un error
+    y sumar un evento (formulario /sumar/).
+
+    La fecha es la de la pasada que generó la página: cada pasada vuelve a
+    leer las fuentes. _huella() la ignora para que el lastmod del sitemap
+    siga marcando solo cambios reales."""
     asunto = quote_plus(f"Error en MoVeTe: {titulo}").replace("+", "%20")
     cuerpo = quote_plus(f"Hola, en {page_url} hay algo para corregir: ").replace("+", "%20")
-    return (f'<p class="obra-error" style="font-size:.9em;opacity:.85;margin:18px 0 0">'
+    h = hoy or hoy_argentina()
+    revisado = f"{_DIAS_SEMANA[h.weekday()]} {h.day}/{h.month}/{h.year}"
+    return (f'<p class="obra-actualizado" style="font-size:.9em;opacity:.85;margin:18px 0 0">'
+            f'Datos revisados el <time datetime="{h.isoformat()}">{revisado}</time>.</p>'
+            f'<p class="obra-error" style="font-size:.9em;opacity:.85;margin:6px 0 0">'
             f'¿Algún dato está mal? <a href="mailto:{CONTACTO_ERRORES}?subject={asunto}&amp;body={cuerpo}">'
-            f'Avisar un error</a></p>')
+            f'Avisar un error</a> · ¿Organizás algo? <a href="/sumar/">Sumá tu evento</a></p>')
 
 
 def render_evento(ev: dict, link_obra: bool = True, vidriera: bool = False) -> str:
@@ -1244,6 +1254,8 @@ def _huella(idx: Path) -> str:
     cuerpo = m.group(0) if m else texto
     cuerpo = re.sub(r'<h2[^>]*>Parecido, en las próximas semanas</h2>\s*<ul class="obra-parecidos".*?</ul>',
                     "", cuerpo, flags=re.S)
+    # "Datos revisados el …" cambia en cada pasada aunque la ficha no cambie.
+    cuerpo = re.sub(r'<p class="obra-actualizado".*?</p>', "", cuerpo, flags=re.S)
     cuerpo = re.sub(r"<[^>]+>", " ", cuerpo)
     return hashlib.sha1(" ".join(cuerpo.split()).encode("utf-8")).hexdigest()[:16]
 
