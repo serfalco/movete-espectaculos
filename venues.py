@@ -626,6 +626,22 @@ VENUES_DIRECCIONES = {
         ['plaza moreno'],
         (-34.921364, -57.954492),   # el mismo punto de movete-mapa/puntos_partida.py
     ),
+    # Buscadas en la web el 16/12/2026 (Google: Instagram/sitio de cada lugar).
+    # Coordenadas: esquinas de OSM (Overpass); "entre A y B" = mitad de cuadra (aproximada).
+    'compinche': ('Compinche', 'Calle 1 entre 56 y 57, La Plata', ['compinche'], (-34.912594, -57.93906)),   # flyer del lugar
+    'casa_tomada': ('Casa Tomada Wine House', 'Calle 11 N° 569, entre 43 y 44, La Plata',
+                    ['casa tomada wine house', 'casa tomada wine'], (-34.914033, -57.95994)),
+    'ateneo_nk': ('Ateneo Néstor Kirchner', 'Calle 8 esquina 42, La Plata',
+                  ['ateneo nestor kirchner'], (-34.90995, -57.958584)),
+    'estacion_circunvalacion': ('Centro Cultural Estación Circunvalación', 'Calle 12 y 72, La Plata',
+                                ['estacion circunvalacion'], (-34.935865, -57.932781)),
+    'bunker': ('Búnker Refugio de Sabores', 'Calle 5 N° 759, entre 47 y 48, La Plata',
+               ['bunker refugio de sabores', 'bunker platense'], (-34.911518, -57.94963)),
+    'ravello': ('Ravello Jardín', 'Calle 9 N° 1161, entre 56 y 57, La Plata', ['ravello jardin', 'ravello'], (-34.920105, -57.947214)),
+    'hazana': ('Hazaña Bar de Barrio', 'Calle 6 N° 1489, esquina 63, La Plata', ['hazana bar de barrio', 'hazana bar'], (-34.922454, -57.937095)),
+    'hipodromo_lp': ('Hipódromo de La Plata', 'Av. 44 y 115, La Plata', ['hipodromo de la plata', 'hipodromo la plata'], (-34.904136, -57.948054)),
+    'catedral': ('Catedral de La Plata', 'Calle 14 N° 950, entre 51 y 53, La Plata',
+                 ['catedral de la plata', 'museo eclesiastico catedral'], (-34.9223, -57.955557)),
 }
 
 
