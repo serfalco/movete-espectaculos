@@ -31,15 +31,11 @@ def test_tarjeta_widget_y_pagina():
     assert 'data-under' not in g.render_evento(grande)
     w = {e["t"]: e["n"] for e in g.datos_widget([under, grande], HOY)["eventos"]}
     assert w == {"Obra chica": 1, "Ópera grande": 0}
-    out = g.render_pagina_agenda("under", [under, grande], HOY)
-    assert "Obra chica" in out and "Ópera grande" not in out and "noindex" not in out
+    for tipo in ("hoy", "gratis"):
+        assert "/en-vivo/under/" not in g.render_pagina_agenda(tipo, [under, grande], HOY)
 
 
-def test_se_escribe_la_pagina(tmp_path):
+def test_no_hay_pagina_ni_filtro_visible(tmp_path):
     g.escribir_paginas_agenda([ev("Obra chica", "Sala 420")], tmp_path, HOY)
-    assert (tmp_path / "under" / "index.html").exists()
-
-
-def test_buscador_tiene_filtro_under_solo_si_hay():
-    assert 'data-grupo="under"' in g.render_buscador(["teatro"], hay_under=True)
-    assert 'data-grupo="under"' not in g.render_buscador(["teatro"])
+    assert not (tmp_path / "under").exists()
+    assert "data-grupo=\"under\"" not in g.render_buscador(["teatro"])

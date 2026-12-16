@@ -584,8 +584,7 @@ def render_esta_semana(eventos_semana: list[dict]) -> str:
 
     cats = sorted({ev.get("categoria", "otros") for ev in eventos_semana}, key=cat_label)
     hay_gratis = any(modo_gratis(ev) for ev in eventos_semana)
-    hay_under = any(es_under(ev) for ev in eventos_semana)
-    return render_buscador(cats, hay_gratis, hay_under) + "\n".join(bloques) + _SCRIPT_BUSCADOR
+    return render_buscador(cats, hay_gratis) + "\n".join(bloques) + _SCRIPT_BUSCADOR
 
 
 _ESTILO_BUSCADOR = """
@@ -604,7 +603,7 @@ _ESTILO_BUSCADOR = """
 </style>"""
 
 
-def render_buscador(cats: list[str], hay_gratis: bool = False, hay_under: bool = False) -> str:
+def render_buscador(cats: list[str], hay_gratis: bool = False) -> str:
     """Buscador y filtros combinables (día, horario, categoría) arriba de la
     cartelera. Todo en el navegador: filtra las tarjetas que ya están en la
     página. El estado va en la URL (?q=&dia=&franja=&cat=) para poder
@@ -619,11 +618,6 @@ def render_buscador(cats: list[str], hay_gratis: bool = False, hay_under: bool =
         <button type="button" data-v="" aria-pressed="true">Cualquier precio</button>
         <button type="button" data-v="gratis" aria-pressed="false">Gratis y a la gorra</button>
       </div>""" if hay_gratis else "")
-    under = ("""
-      <div class="buscador-fila" data-grupo="under" aria-label="Escena">
-        <button type="button" data-v="" aria-pressed="true">Todas las salas</button>
-        <button type="button" data-v="1" aria-pressed="false">Del under</button>
-      </div>""" if hay_under else "")
     return _ESTILO_BUSCADOR + f"""
     <div class="buscador" role="search">
       <input type="search" data-f="q" placeholder="Buscá artista, obra o sala" aria-label="Buscar en la cartelera" autocomplete="off">
@@ -638,7 +632,7 @@ def render_buscador(cats: list[str], hay_gratis: bool = False, hay_under: bool =
         <button type="button" data-v="tarde" aria-pressed="false">Tarde</button>
         <button type="button" data-v="noche" aria-pressed="false">Noche</button>
         {select}
-      </div>{gratis}{under}
+      </div>{gratis}
       <p class="buscador-cuenta" aria-live="polite"></p>
     </div>
     <p class="empty" data-sin-resultados style="display:none">No hay nada con esos filtros.
@@ -657,7 +651,7 @@ _SCRIPT_BUSCADOR = """
   var select = barra.querySelector('[data-f="cat"]');
   var cuenta = barra.querySelector(".buscador-cuenta");
   var vacio = raiz.querySelector("[data-sin-resultados]");
-  var estado = { q: "", dia: "", franja: "", cat: "", precio: "", under: "" };
+  var estado = { q: "", dia: "", franja: "", cat: "", precio: "" };
 
   function sinAcentos(t) { return t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }
   function iso(d) { return d.toLocaleDateString("en-CA", { timeZone: "America/Argentina/Buenos_Aires" }); }
@@ -679,7 +673,6 @@ _SCRIPT_BUSCADOR = """
       var d = t.getAttribute("data-dia");
       var ok = (!estado.cat || t.getAttribute("data-category") === estado.cat)
         && (!estado.franja || t.getAttribute("data-franja") === estado.franja)
-        && (!estado.under || t.getAttribute("data-under") === "1")
         && (!estado.precio || /^(gratis|gorra)$/.test(t.getAttribute("data-precio") || ""))
         && (!estado.dia || (estado.dia === "hoy" ? d === hoy : estado.dia === "manana" ? d === manana : esFinde(d) && d >= hoy))
         && palabras.every(function (p) { return (t.getAttribute("data-texto") || "").indexOf(p) !== -1; });
@@ -690,7 +683,7 @@ _SCRIPT_BUSCADOR = """
       var alguna = Array.prototype.some.call(s.querySelectorAll(".event-card[data-dia]"), function (t) { return t.style.display !== "none"; });
       s.style.display = alguna ? "" : "none";
     });
-    var filtrando = estado.q || estado.dia || estado.franja || estado.cat || estado.precio || estado.under;
+    var filtrando = estado.q || estado.dia || estado.franja || estado.cat || estado.precio;
     cuenta.innerHTML = filtrando ? n + (n === 1 ? " evento" : " eventos") + ' · <button type="button" data-limpiar>limpiar filtros</button>' : tarjetas.length + " eventos esta semana";
     vacio.style.display = n ? "none" : "";
     barra.querySelectorAll("[data-grupo]").forEach(function (g) {
@@ -700,16 +693,16 @@ _SCRIPT_BUSCADOR = """
     });
     try {
       var u = new URL(location.href);
-      ["q", "dia", "franja", "cat", "precio", "under"].forEach(function (k) { if (estado[k]) u.searchParams.set(k, estado[k]); else u.searchParams.delete(k); });
+      ["q", "dia", "franja", "cat", "precio"].forEach(function (k) { if (estado[k]) u.searchParams.set(k, estado[k]); else u.searchParams.delete(k); });
       history.replaceState(null, "", u);
     } catch (e) {}
   }
 
-  function limpiar() { estado = { q: "", dia: "", franja: "", cat: "", precio: "", under: "" }; input.value = ""; if (select) select.value = ""; aplicar(); }
+  function limpiar() { estado = { q: "", dia: "", franja: "", cat: "", precio: "" }; input.value = ""; if (select) select.value = ""; aplicar(); }
 
   try {
     var p = new URL(location.href).searchParams;
-    ["q", "dia", "franja", "cat", "precio", "under"].forEach(function (k) { estado[k] = p.get(k) || ""; });
+    ["q", "dia", "franja", "cat", "precio"].forEach(function (k) { estado[k] = p.get(k) || ""; });
     input.value = estado.q; if (select) select.value = estado.cat;
   } catch (e) {}
 
@@ -2148,7 +2141,6 @@ def bloque_mas_para_hacer(cat: str) -> str:
         ("/en-vivo/hoy/", "Qué hacer hoy en La Plata"),
         ("/en-vivo/fin-de-semana/", "Qué hacer este fin de semana"),
         ("/en-vivo/gratis/", "Gratis y a la gorra en La Plata"),
-        ("/en-vivo/under/", "Teatro independiente y escena under"),
         ("/en-vivo/sala/", "Salas y espacios culturales de La Plata"),
         ("/", "Agenda cultural de La Plata"),
     ]
@@ -2461,8 +2453,10 @@ def es_zona_norte(ev: dict) -> bool:
     return bool(_ZONA_NORTE.search(texto))
 
 
-# "Del under": la escena independiente. Criterio (16/12/2026, Tres: "pensá
-# cómo destacar al under"): artes escénicas y música en salas que NO son
+# Escena independiente, para que los shows grandes le deriven público en el
+# "Sigue leyendo" de movete-info (16/12/2026, Tres: "el caro que traccione al
+# barato"; NO se muestra ningún rótulo ni página "under", pidió no mencionarlo).
+# Criterio: artes escénicas y música en salas que NO son
 # estadios, teatros oficiales/institucionales ni espacios públicos, y que no
 # venden por las ticketeras de los shows grandes. Precio no se usa porque las
 # fuentes casi nunca lo traen. Las mismas reglas para todos, Tres Empanadas
@@ -2492,7 +2486,7 @@ def es_under(ev: dict) -> bool:
 
 def render_pagina_agenda(tipo: str, eventos: list[dict], hoy: date) -> str:
     """tipo 'hoy' (los próximos 7 días, empezando por hoy), 'fin-de-semana',
-    'gratis', 'city-bell' o 'under' (los próximos 30 días)."""
+    'gratis' o 'city-bell' (los próximos 30 días)."""
     eventos = [e for e in normalizar_categorias(eventos)
                if e.get("categoria") != "cine" and e.get("fecha")]
     if tipo == "hoy":
@@ -2516,17 +2510,6 @@ def render_pagina_agenda(tipo: str, eventos: list[dict], hoy: date) -> str:
                  "durante el próximo mes. Solo aparece lo que la sala anuncia como gratis o a la gorra.")
         titulo_agenda = "Día por día"
         otro = '<a href="/en-vivo/hoy/">Ver todo lo de hoy →</a>'
-    elif tipo == "under":
-        dias = [hoy + timedelta(days=i) for i in range(30)]
-        eventos = [e for e in eventos if es_under(e)]
-        page_title = "Teatro independiente y escena under en La Plata · MoVeTe"
-        h1 = "Del under: la escena independiente de La Plata"
-        eyebrow = "La Plata · Salas independientes"
-        intro = ("Teatro independiente, stand up, impro, danza y bandas en salas chicas, centros "
-                 "culturales y bares de La Plata durante el próximo mes. Sin teatros oficiales, "
-                 "estadios ni grandes ticketeras.")
-        titulo_agenda = "Día por día"
-        otro = '<a href="/en-vivo/sala/">Ver todas las salas →</a>'
     elif tipo == "city-bell":
         dias = [hoy + timedelta(days=i) for i in range(30)]
         eventos = [e for e in eventos if es_zona_norte(e)]
@@ -2572,9 +2555,6 @@ def render_pagina_agenda(tipo: str, eventos: list[dict], hoy: date) -> str:
     if tipo == "gratis":
         page_description = (f"{n} espectáculos gratis y a la gorra en La Plata este mes: teatro, "
                             "recitales, stand up y actividades, con día, hora y sala.")
-    elif tipo == "under":
-        page_description = (f"{n} funciones de teatro independiente, stand up y música en salas "
-                            "independientes de La Plata este mes, con día, hora y sala.")
     elif tipo == "city-bell":
         page_description = (f"{n} funciones en City Bell, Gonnet y Villa Elisa este mes: teatro, "
                             "música en vivo y salidas, con día, hora y sala.")
@@ -2592,7 +2572,7 @@ def render_pagina_agenda(tipo: str, eventos: list[dict], hoy: date) -> str:
     accesos = (f'<p class="home-lead">{esc(intro)}</p>\n      <p class="venue-social">{otro} · '
                '<a href="/en-vivo/teatro/">Teatro</a> · <a href="/en-vivo/musica/">Recitales</a> · '
                '<a href="/en-vivo/stand-up/">Stand up</a> · <a href="/en-vivo/gratis/">Gratis</a> · '
-               '<a href="/en-vivo/under/">Del under</a> · <a href="/cine/">Cine</a></p>')
+               '<a href="/cine/">Cine</a></p>')
     page_url = f"https://movete.info/en-vivo/{tipo}/"
     html_doc = PLANTILLA_VENUE.format(
         page_title=esc(page_title),
@@ -2740,7 +2720,7 @@ def escribir_paginas_agenda(eventos: list[dict], out: Path, hoy: date | None = N
         destino.parent.mkdir(parents=True, exist_ok=True)
         destino.write_text(render_pagina_temporada(slug, eventos, hoy), encoding="utf-8")
         salidas.append(str(destino))
-    for tipo in ("hoy", "fin-de-semana", "gratis", "city-bell", "under"):
+    for tipo in ("hoy", "fin-de-semana", "gratis", "city-bell"):
         destino = out / tipo / "index.html"
         destino.parent.mkdir(parents=True, exist_ok=True)
         destino.write_text(render_pagina_agenda(tipo, eventos, hoy), encoding="utf-8")
