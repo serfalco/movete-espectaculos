@@ -105,6 +105,22 @@ class FichaAccionTests(unittest.TestCase):
         self.assertIn('>Comprar entradas</a>', html)
         self.assertIn("Avisar un error", html)
         self.assertIn("mailto:", html)
+        self.assertIn('href="/sumar/"', html)
+        self.assertIn('class="obra-actualizado"', html)
+
+    def test_fecha_de_revision(self):
+        pie = ge.link_avisar_error("Actuén", "https://movete.info/x/", date(2026, 12, 16))
+        self.assertIn('Datos revisados el <time datetime="2026-12-16">miércoles 16/12/2026</time>', pie)
+
+    def test_huella_ignora_fecha_de_revision(self):
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as d:
+            a, b = Path(d) / "a.html", Path(d) / "b.html"
+            for ruta, dia in ((a, 16), (b, 17)):
+                pie = ge.link_avisar_error("Actuén", "https://movete.info/x/", date(2026, 12, dia))
+                ruta.write_text(f"<main><h1>Actuén</h1>{pie}</main>", encoding="utf-8")
+            self.assertEqual(ge._huella(a), ge._huella(b))
 
     def test_cartelera_sigue_con_el_texto_de_siempre(self):
         self.assertIn("Entradas y más info", ge.render_evento(ev()))
