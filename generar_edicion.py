@@ -527,7 +527,7 @@ def render_evento(ev: dict, link_obra: bool = True, vidriera: bool = False) -> s
 
     return f"""
     <article class="event-card{' has-media' if imagen else ''}{' es-vidriera' if vidriera else ''}" data-category="{esc(cat)}"
-             {'' if vidriera else 'data-dia="' + f.date().isoformat() + '" '}data-precio="{tipo_precio(ev)}" data-franja="{'tarde' if f.hour < 19 else 'noche'}"
+             {'' if vidriera else 'data-dia="' + f.date().isoformat() + '" '}data-precio="{tipo_precio(ev)}"{' data-under="1"' if es_under(ev) else ''} data-franja="{'tarde' if f.hour < 19 else 'noche'}"
              data-texto="{esc(_texto_busqueda(evento_titulo(ev), datos_lugar['nombre'], cat_label(cat)))}"
              data-titulo="{titulo}" data-inicio="{f.strftime('%Y-%m-%dT%H:%M')}" data-lugar="{lugar}"
              data-direccion="{esc(direccion)}" data-link="{esc(('https://movete.info/en-vivo/obra/' + oslug + '/') if oslug else evento_url(ev))}">
@@ -2453,6 +2453,37 @@ def es_zona_norte(ev: dict) -> bool:
     return bool(_ZONA_NORTE.search(texto))
 
 
+# Escena independiente, para que los shows grandes le deriven público en el
+# "Sigue leyendo" de movete-info (16/12/2026, Tres: "el caro que traccione al
+# barato"; NO se muestra ningún rótulo ni página "under", pidió no mencionarlo).
+# Criterio: artes escénicas y música en salas que NO son
+# estadios, teatros oficiales/institucionales ni espacios públicos, y que no
+# venden por las ticketeras de los shows grandes. Precio no se usa porque las
+# fuentes casi nunca lo traen. Las mismas reglas para todos, Tres Empanadas
+# incluido (DECISIONES.md: nada de ventaja editorial encubierta).
+_RUBROS_UNDER = {"teatro", "stand-up", "humor", "impro", "musica", "danza", "infantil"}
+_FUENTES_GRANDES = {"livepass", "plateauno", "ticketek", "allaccess"}
+_SALAS_NO_UNDER = re.compile(
+    r"\b(teatro argentino|centro provincial de las artes|sala (alberto )?ginastera|sala piazzolla"
+    r"|coliseo podesta|teatro (de la )?opera|teatro (de la )?unlp|teatro municipal|cine teatro munic"
+    r"|hipodromo|estadio|parque civico|plaza moreno|plaza san martin|basilica|catedral"
+    r"|pasaje dardo rocha|centro cultural kirchner|republica de los ninos|calle nueva york"
+    r"|espacio incaa|cine select|cine ecoselect|espacio live|teatro metro)\b")
+
+
+def es_under(ev: dict) -> bool:
+    """True si el evento es de la escena independiente (ver _SALAS_NO_UNDER)."""
+    if ev.get("categoria", "otros") not in _RUBROS_UNDER:
+        return False
+    if str(ev.get("fuente") or "").lower() in _FUENTES_GRANDES:
+        return False
+    lugar = evento_lugar(ev)
+    norm = _normalizar(lugar)
+    if not norm or norm == "la plata" or venue_masivo(lugar):
+        return False
+    return not _SALAS_NO_UNDER.search(norm + " " + _normalizar(venue_info(lugar)["nombre"]))
+
+
 def render_pagina_agenda(tipo: str, eventos: list[dict], hoy: date) -> str:
     """tipo 'hoy' (los próximos 7 días, empezando por hoy), 'fin-de-semana',
     'gratis' o 'city-bell' (los próximos 30 días)."""
@@ -2791,7 +2822,7 @@ def datos_widget(eventos: list[dict], hoy: date) -> dict:
     Lo lee /widget/ (un iframe que otros sitios pegan en su página). Claves
     cortas para que pese poco: t título, f fecha ISO, s sala, ss slug de la
     sala (vacío si no está en el catálogo), c rubro, u página de la obra en
-    movete.info, i afiche, g 'gratis'/'gorra'/''.
+    movete.info, i afiche, g 'gratis'/'gorra'/'', n 1 si es del under (es_under).
     """
     salida = []
     for ev in normalizar_categorias(eventos):
@@ -2815,6 +2846,7 @@ def datos_widget(eventos: list[dict], hoy: date) -> dict:
             "u": f"/en-vivo/obra/{oslug}/" if oslug else "/en-vivo/",
             "i": ev.get("imagen") or "",
             "g": modo_gratis(ev),
+            "n": 1 if es_under(ev) else 0,
         })
     salida.sort(key=lambda e: (e["f"], e["t"]))
     salas = sorted({(e["ss"], e["s"]) for e in salida if e["ss"]}, key=lambda x: x[1].lower())
