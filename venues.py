@@ -642,6 +642,8 @@ VENUES_DIRECCIONES = {
     'hipodromo_lp': ('Hipódromo de La Plata', 'Av. 44 y 115, La Plata', ['hipodromo de la plata', 'hipodromo la plata'], (-34.904136, -57.948054)),
     'catedral': ('Catedral de La Plata', 'Calle 14 N° 950, entre 51 y 53, La Plata',
                  ['catedral de la plata', 'museo eclesiastico catedral'], (-34.9223, -57.955557)),
+    # Genda (agendalaplata.ar) del Club de Lectura Silenciosa; sin pin hasta ubicar la esquina 42 y 9 en OSM.
+    'cuarto_propio': ('Cuarto Propio Libros', 'Calle 42 entre 8 y 9, La Plata', ['cuarto propio libros', 'cuarto propio']),
 }
 
 
