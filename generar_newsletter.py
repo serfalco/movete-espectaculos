@@ -172,10 +172,10 @@ def _banner_generico(ev: dict, url: str) -> str:
     emoji = EMOJI_CAT.get(ev.get("categoria") or "", "✨")
     return (f'<a href="{_e(url)}" style="text-decoration:none">'
             f'<div style="background:{TINTA};border-radius:10px 10px 0 0;'
-            f'padding:26px 18px;text-align:center">'
-            f'<div style="font-size:44px;line-height:1">{emoji}</div>'
-            f'<div style="font-family:{SERIF};font-size:18px;font-weight:700;'
-            f'color:{PAPEL};margin-top:10px">MoVeTe<span style="color:{ACENTO}">.</span>'
+            f'padding:18px 14px;text-align:center">'
+            f'<div style="font-size:32px;line-height:1">{emoji}</div>'
+            f'<div style="font-family:{SERIF};font-size:15px;font-weight:700;'
+            f'color:{PAPEL};margin-top:8px">MoVeTe<span style="color:{ACENTO}">.</span>'
             f'</div></div></a>')
 
 
@@ -188,8 +188,8 @@ def _cuando(ev: dict) -> str:
 
 def _boton(texto: str, url: str, color: str = ACENTO) -> str:
     return (f'<a href="{_e(url)}" style="display:inline-block;background:{color};'
-            f'color:#ffffff;font-family:{SANS};font-size:12px;font-weight:700;'
-            f'text-decoration:none;padding:7px 10px;border-radius:999px;white-space:nowrap;'
+            f'color:#ffffff;font-family:{SANS};font-size:11px;font-weight:700;'
+            f'text-decoration:none;padding:6px 9px;border-radius:999px;white-space:nowrap;'
             f'margin:4px 2px 0">{_e(texto)}</a>')
 
 
@@ -197,22 +197,22 @@ def _fila_evento(ev: dict, color: str) -> str:
     img = _imagen(ev)
     url = _link(ev)
     miniatura = (
-        f'<td width="56" valign="top" style="padding:10px 10px 10px 0">'
-        f'<a href="{_e(url)}"><img src="{_e(img)}" width="56" alt="" '
-        f'style="display:block;width:56px;border-radius:6px;border:0"></a></td>'
+        f'<td width="44" valign="top" style="padding:8px 8px 8px 0">'
+        f'<a href="{_e(url)}"><img src="{_e(img)}" width="44" alt="" '
+        f'style="display:block;width:44px;border-radius:6px;border:0"></a></td>'
         if img else
-        f'<td width="6" valign="top" style="padding:10px 10px 10px 0">'
-        f'<div style="width:6px;height:44px;background:{color};border-radius:3px"></div></td>'
+        f'<td width="5" valign="top" style="padding:8px 8px 8px 0">'
+        f'<div style="width:5px;height:36px;background:{color};border-radius:3px"></div></td>'
     )
     return (
         f'<tr>{miniatura}'
-        f'<td valign="top" style="padding:10px 0;border-bottom:1px solid {LINEA}">'
-        f'<div style="font-family:{SANS};font-size:11px;font-weight:700;'
+        f'<td valign="top" style="padding:8px 0;border-bottom:1px solid {LINEA}">'
+        f'<div style="font-family:{SANS};font-size:10px;font-weight:700;'
         f'letter-spacing:.04em;text-transform:uppercase;color:{color}">{_e(_cuando(ev))}</div>'
-        f'<a href="{_e(url)}" style="display:block;font-family:{SANS};font-size:15px;'
+        f'<a href="{_e(url)}" style="display:block;font-family:{SANS};font-size:13px;'
         f'font-weight:700;line-height:1.25;word-break:break-word;color:{TINTA};text-decoration:none;'
         f'margin:3px 0 2px">{_e(_sin_gritos(evento_titulo(ev)))}</a>'
-        f'<div style="font-family:{SANS};font-size:12px;line-height:1.4;color:{GRIS}">'
+        f'<div style="font-family:{SANS};font-size:11px;line-height:1.35;color:{GRIS}">'
         f'📍 {_e(evento_lugar(ev))}</div></td></tr>'
     )
 
@@ -221,9 +221,9 @@ def _bloque_rubro(titulo: str, eventos: list[dict]) -> str:
     color = COLOR_RUBRO.get(titulo, ACENTO)
     filas = "".join(_fila_evento(e, color) for e in eventos)
     return (
-        f'<tr><td style="padding:18px 14px 2px">'
-        f'<div style="font-family:{SANS};font-size:14px;font-weight:800;color:{TINTA};'
-        f'padding-bottom:6px;border-bottom:2px solid {color}">{_e(titulo)}</div>'
+        f'<tr><td style="padding:14px 12px 2px">'
+        f'<div style="font-family:{SANS};font-size:12px;font-weight:800;color:{TINTA};'
+        f'padding-bottom:5px;border-bottom:2px solid {color}">{_e(titulo)}</div>'
         f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" '
         f'border="0">{filas}</table></td></tr>'
     )
@@ -237,18 +237,18 @@ def _bloque_destacado(ev: dict) -> str:
             f'border-radius:10px 10px 0 0;border:0"></a>' if img
             else _banner_generico(ev, url))
     return (
-        f'<tr><td style="padding:16px 14px 0">'
+        f'<tr><td style="padding:12px 12px 0">'
         f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" '
         f'style="background:#ffffff;border-radius:10px;border:1px solid {LINEA}">'
-        f'<tr><td>{foto}</td></tr><tr><td style="padding:14px 14px 16px">'
-        f'<div style="font-family:{SANS};font-size:11px;font-weight:800;letter-spacing:.08em;'
+        f'<tr><td>{foto}</td></tr><tr><td style="padding:10px 12px 12px">'
+        f'<div style="font-family:{SANS};font-size:10px;font-weight:800;letter-spacing:.08em;'
         f'color:{ACENTO}">⭐ NO TE LO PIERDAS</div>'
-        f'<a href="{_e(url)}" style="display:block;font-family:{SERIF};font-size:19px;'
-        f'font-weight:700;line-height:1.25;word-break:break-word;color:{TINTA};text-decoration:none;margin:6px 0 4px">'
+        f'<a href="{_e(url)}" style="display:block;font-family:{SERIF};font-size:16px;'
+        f'font-weight:700;line-height:1.25;word-break:break-word;color:{TINTA};text-decoration:none;margin:4px 0 3px">'
         f'{_e(_sin_gritos(evento_titulo(ev)))}</a>'
-        f'<div style="font-family:{SANS};font-size:13px;color:{GRIS}">'
+        f'<div style="font-family:{SANS};font-size:11px;color:{GRIS}">'
         f'{_e(_cuando(ev))} · {_e(evento_lugar(ev))}</div>'
-        f'<div style="padding-top:10px">{_boton("Ver detalles", url)}</div>'
+        f'<div style="padding-top:8px">{_boton("Ver detalles", url)}</div>'
         f'</td></tr></table></td></tr>'
     )
 
@@ -267,13 +267,14 @@ def armar_email(eventos: list[dict], jueves: date) -> tuple[str, str]:
     subject = f"MoVeTe · Qué hacer en La Plata · semana {rango}"
 
     filas = [
-        f'<tr><td style="background:{TINTA};padding:18px 14px;border-radius:12px 12px 0 0">'
-        f'<div style="font-family:{SERIF};font-size:22px;font-weight:700;color:{PAPEL}">'
+        f'<tr><td style="background:{TINTA};padding:12px 12px;border-radius:10px 10px 0 0">'
+        f'<div style="font-family:{SERIF};font-size:17px;font-weight:700;color:{PAPEL}">'
         f'MoVeTe<span style="color:{ACENTO}">.</span></div>'
-        # El asunto (que Buttondown muestra grande arriba) ya dice "Qué hacer en
-        # La Plata · semana ...": acá solo va la fecha, chica, sin repetir.
-        f'<div style="font-family:{SANS};font-size:10px;letter-spacing:.04em;color:#cfc9bd;margin-top:3px">'
-        f'<span style="white-space:nowrap">{_e(rango)}</span></div></td></tr>'
+        # Plantilla "naked": Buttondown no agrega el asunto gigante ni su propia
+        # cabecera, así que la semana va acá, una sola vez y chica.
+        f'<div style="font-family:{SANS};font-size:10px;font-weight:700;letter-spacing:.06em;'
+        f'text-transform:uppercase;color:#cfc9bd;margin-top:2px">'
+        f'Qué hacer en La Plata · <span style="white-space:nowrap">{_e(rango)}</span></div></td></tr>'
     ]
     if destacado:
         filas.append(_bloque_destacado(destacado))
@@ -284,8 +285,8 @@ def armar_email(eventos: list[dict], jueves: date) -> tuple[str, str]:
             filas.append(_bloque_rubro(titulo, elegidos))
 
     filas.append(
-        f'<tr><td align="center" style="padding:22px 8px 8px">'
-        f'<div style="font-family:{SANS};font-size:12px;color:{GRIS};padding-bottom:6px">'
+        f'<tr><td align="center" style="padding:16px 8px 6px">'
+        f'<div style="font-family:{SANS};font-size:11px;color:{GRIS};padding-bottom:4px">'
         f'Toda la cartelera, día por día:</div>'
         + _boton("🎤 En vivo", f"{BASE}/en-vivo/", TINTA)
         + _boton("🎬 Cine", f"{BASE}/cine/", TINTA)
@@ -293,17 +294,22 @@ def armar_email(eventos: list[dict], jueves: date) -> tuple[str, str]:
         + '</td></tr>'
     )
     filas.append(
-        f'<tr><td align="center" style="padding:14px 14px 22px;font-family:{SERIF};'
-        f'font-size:13px;font-style:italic;color:{GRIS}">Porque la cultura es encontrarnos. · '
+        f'<tr><td align="center" style="padding:10px 12px 8px;font-family:{SERIF};'
+        f'font-size:11px;font-style:italic;color:{GRIS}">Porque la cultura es encontrarnos. · '
         f'<a href="{BASE}" style="color:{ACENTO};text-decoration:none">movete.info</a></td></tr>'
+    )
+    filas.append(
+        f'<tr><td align="center" style="padding:0 12px 18px;font-family:{SANS};font-size:10px;'
+        f'color:{GRIS}">¿No querés recibir más? '
+        f'<a href="{{{{ unsubscribe_url }}}}" style="color:{GRIS}">Darte de baja</a></td></tr>'
     )
 
     cuerpo = (
         f'{MODO_HTML}\n'
         f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" '
-        f'style="background:{PAPEL}"><tr><td align="center" style="padding:8px 4px">'
+        f'style="background:{PAPEL}"><tr><td align="center" style="padding:4px 2px">'
         f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" '
-        f'style="max-width:560px;background:{PAPEL}">'
+        f'style="max-width:480px;background:{PAPEL}">'
         + "".join(filas) +
         '</table></td></tr></table>'
     )
@@ -332,7 +338,29 @@ def enviar(subject: str, body: str) -> int:
         print("::warning::newsletter: falta BUTTONDOWN_API_KEY, no se envía")
         return 0
     status = os.environ.get("NEWSLETTER_STATUS", "about_to_send").strip() or "about_to_send"
-    payload = json.dumps({"subject": subject, "body": body, "status": status}).encode("utf-8")
+    # "naked": sin el andamiaje de Buttondown (asunto gigante arriba, nombre del
+    # boletín, fecha y "¿Alguien te envió este boletín?"). Si el plan no lo
+    # permite, se reintenta con la plantilla de siempre para que el mail salga.
+    plantilla = os.environ.get("NEWSLETTER_TEMPLATE", "naked").strip() or "naked"
+    codigo, detalle = _post(key, subject, body, status, plantilla)
+    if codigo in (400, 402, 403) and plantilla != "modern":
+        print(f"::warning::newsletter: la plantilla '{plantilla}' no se aceptó ({detalle}); va con la de siempre")
+        codigo, detalle = _post(key, subject, body, status, None)
+    if codigo and 200 <= codigo < 300:
+        print(f"newsletter: enviado (status API {codigo}, estado '{status}')")
+    elif codigo:
+        _alertar(f"newsletter: la API respondió {codigo} - {detalle}")
+    else:
+        _alertar(f"newsletter: error enviando - {detalle}")
+    return 0  # no corta el workflow; el aviso lo pone en rojo al final
+
+
+def _post(key: str, subject: str, body: str, status: str,
+          plantilla: str | None) -> tuple[int, str]:
+    datos = {"subject": subject, "body": body, "status": status}
+    if plantilla:
+        datos["template"] = plantilla
+    payload = json.dumps(datos).encode("utf-8")
     req = urllib.request.Request(
         API, data=payload, method="POST",
         headers={
@@ -346,15 +374,11 @@ def enviar(subject: str, body: str) -> int:
     )
     try:
         with urllib.request.urlopen(req, timeout=30) as r:
-            print(f"newsletter: enviado (status API {r.status}, estado '{status}')")
-            return 0
+            return r.status, ""
     except urllib.error.HTTPError as e:
-        cuerpo = e.read(400).decode("utf-8", "ignore")
-        _alertar(f"newsletter: la API respondió {e.code} - {cuerpo}")
-        return 0  # no corta el workflow; el aviso lo pone en rojo al final
+        return e.code, e.read(400).decode("utf-8", "ignore")
     except Exception as e:  # noqa: BLE001
-        _alertar(f"newsletter: error enviando - {e}")
-        return 0
+        return 0, str(e)
 
 
 def main() -> int:
