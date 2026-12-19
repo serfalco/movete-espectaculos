@@ -1163,7 +1163,7 @@ def render_html(
         f"https://movete.info/en-vivo/{categoria}/" if categoria
         else "https://movete.info/en-vivo/"
     )
-    og_image = "https://movete.info/assets/images/cartelera-en-vivo.jpg"
+    og_image = "https://movete.info/assets/images/og-image.png"
     page_intro = CAT_INTRO_MAIN if not categoria else CAT_INTRO.get(
         categoria, f"Cartelera de {categoria_label.lower()} en La Plata, semana a semana."
     )
@@ -1214,6 +1214,9 @@ def _pagina_categoria_vacia(categoria: str, jueves: date) -> str:
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="icon" href="/favicon.ico" sizes="32x32">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/site.webmanifest">
+  <meta name="theme-color" content="#ece3c6" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#1a1611" media="(prefers-color-scheme: dark)">
   <link rel="stylesheet" href="/assets/css/movete.css">
 </head>
 <body id="top">
@@ -1529,7 +1532,7 @@ def escribir_archivo(en_vivo_dir: Path, jueves: date) -> None:
         page_description=("Todas las salas, los shows y las ediciones semanales de "
                           "MoVeTe, la cartelera de teatro, música, stand up y cine de La Plata."),
         page_url="https://movete.info/en-vivo/archivo/",
-        og_image="https://movete.info/assets/images/cartelera-en-vivo.jpg",
+        og_image="https://movete.info/assets/images/og-image.png",
         bloque_schema="",
         eyebrow="Archivo de MoVeTe",
         h1="Salas, shows y ediciones",
@@ -1815,7 +1818,7 @@ def render_pagina_venue(venue: dict, eventos_sala: list[dict], jueves: date,
         page_title=esc(page_title),
         page_description=esc(page_description),
         page_url=esc(page_url),
-        og_image="https://movete.info/assets/images/cartelera-en-vivo.jpg",
+        og_image="https://movete.info/assets/images/og-image.png",
         bloque_schema=schema,
         eyebrow=esc(eyebrow),
         h1=esc(nombre),
@@ -2215,7 +2218,7 @@ def render_pagina_obra(slug: str, eventos_obra: list[dict], jueves: date,
         schema, bloque_intro = "", ""
         robots = (f'<meta name="robots" content="noindex, follow">\n  '
                   f'<meta http-equiv="refresh" content="0; url={esc(destino)}">')
-        og_image = "https://movete.info/assets/images/cartelera-en-vivo.jpg"
+        og_image = "https://movete.info/assets/images/og-image.png"
         # La redireccion de verdad (301) sale de _redirects, ver
         # escribir_redirects_alias(). Esta pagina queda de respaldo.
         page_url = f"https://movete.info{destino}"
@@ -2248,7 +2251,7 @@ def render_pagina_obra(slug: str, eventos_obra: list[dict], jueves: date,
                             'onerror="this.style.visibility=\'hidden\'">')
         grande = next((str(e.get("imagen_grande") or "").strip() for e in eventos_obra
                        if str(e.get("imagen_grande") or "").strip()), "")
-        og_image = grande or imagen or "https://movete.info/assets/images/cartelera-en-vivo.jpg"
+        og_image = grande or imagen or "https://movete.info/assets/images/og-image.png"
         robots = meta_ultima(datos_ultima_funcion(titulo, eventos_obra))
         sinop = next((str(e.get("sinopsis") or "").strip() for e in eventos_obra
                       if str(e.get("sinopsis") or "").strip()), "")
@@ -2308,7 +2311,7 @@ def render_pagina_obra(slug: str, eventos_obra: list[dict], jueves: date,
                             'style="display:block;height:min(320px,80vw);width:auto;max-width:100%;'
                             'object-fit:contain;border-radius:18px;margin-top:12px;opacity:.85" '
                             'decoding="async" onerror="this.style.display=\'none\'">')
-        og_image = imagen or "https://movete.info/assets/images/cartelera-en-vivo.jpg"
+        og_image = imagen or "https://movete.info/assets/images/og-image.png"
         robots = meta_ultima(ultima)
     else:
         titulo = titulo_viejo or slug.replace("-", " ").capitalize()
@@ -2321,7 +2324,7 @@ def render_pagina_obra(slug: str, eventos_obra: list[dict], jueves: date,
         schema, bloque_intro, robots = "", "", '<meta name="robots" content="noindex">'
         if ultima:
             robots += "\n  " + meta_ultima(ultima)
-        og_image = "https://movete.info/assets/images/cartelera-en-vivo.jpg"
+        og_image = "https://movete.info/assets/images/og-image.png"
 
     if not alias_de and "noindex" not in robots:
         sala_vc = None
@@ -2554,7 +2557,7 @@ def render_pagina_agenda(tipo: str, eventos: list[dict], hoy: date) -> str:
 
     bloques, usados = _bloques_por_dia(eventos, dias)
     n = len(usados)
-    og_image = "https://movete.info/assets/images/cartelera-en-vivo.jpg"
+    og_image = "https://movete.info/assets/images/og-image.png"
     if tipo != "hoy":
         planes = elegir_planes(usados)
         if len(planes) >= 3:
@@ -2702,7 +2705,7 @@ def render_pagina_temporada(slug: str, eventos: list[dict], hoy: date) -> str:
     planes = elegir_planes(usados)
     og_image = next((str(e.get("imagen_grande") or "").strip() for e in planes
                      if str(e.get("imagen_grande") or "").strip()),
-                    "https://movete.info/assets/images/cartelera-en-vivo.jpg")
+                    "https://movete.info/assets/images/og-image.png")
     html_doc = PLANTILLA_VENUE.format(
         page_title=esc(t["title"]),
         page_description=esc(recortar_desc(t["desc"].format(n=n))),
@@ -2773,7 +2776,7 @@ def render_indice_salas(salas: list[dict], jueves: date) -> str:
             f"Las {total} salas de teatro, centros culturales y espacios de música en vivo de La Plata, "
             "con su cartelera, dirección y próximas funciones.")),
         page_url=esc(page_url),
-        og_image="https://movete.info/assets/images/cartelera-en-vivo.jpg",
+        og_image="https://movete.info/assets/images/og-image.png",
         bloque_schema=schema,
         eyebrow="La Plata · Directorio",
         h1="Salas y espacios culturales de La Plata",
@@ -2803,7 +2806,7 @@ def render_pagina_lo_que_se_viene(eventos: list[dict], jueves: date) -> str:
             "Teatro Argentino, Estadio Único y más. Fechas, artistas y cómo llegar."
         ),
         page_url=esc(page_url),
-        og_image="https://movete.info/assets/images/cartelera-en-vivo.jpg",
+        og_image="https://movete.info/assets/images/og-image.png",
         bloque_schema=schema,
         eyebrow=esc("La Plata · Grandes shows anunciados"),
         h1=esc("Lo que se viene en La Plata"),
@@ -3186,6 +3189,9 @@ PLANTILLA = """<!doctype html>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="icon" href="/favicon.ico" sizes="32x32">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/site.webmanifest">
+  <meta name="theme-color" content="#ece3c6" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#1a1611" media="(prefers-color-scheme: dark)">
   <link rel="stylesheet" href="/assets/css/movete.css">
 </head>
 <body id="top">
@@ -3291,6 +3297,9 @@ PLANTILLA_VENUE = """<!doctype html>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="icon" href="/favicon.ico" sizes="32x32">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/site.webmanifest">
+  <meta name="theme-color" content="#ece3c6" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#1a1611" media="(prefers-color-scheme: dark)">
   <link rel="stylesheet" href="/assets/css/movete.css">
   <style>
     .nl-form {{ display: flex; gap: 10px; flex-wrap: wrap; margin-top: 6px; }}
