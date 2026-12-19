@@ -19,6 +19,7 @@ import argparse
 import html
 import json
 import os
+import re
 import sys
 import urllib.request
 import urllib.error
@@ -253,6 +254,26 @@ def _bloque_destacado(ev: dict) -> str:
     )
 
 
+_HREF_MOVETE = re.compile(r'href="(https://movete\.info[^"]*)"')
+
+
+def _marcar_links(cuerpo: str, jueves: date) -> str:
+    """Agrega utm_source=newsletter a los links a movete.info, para que el
+    contador propio del sitio sepa que la visita vino del mail (las apps de
+    correo no mandan de dónde salió el clic y caía como "directo")."""
+    utm = f"utm_source=newsletter&amp;utm_medium=email&amp;utm_campaign=semana-{jueves.isoformat()}"
+
+    def poner(m: re.Match) -> str:
+        url = m.group(1)
+        if "utm_source=" in url:
+            return m.group(0)
+        base, _, ancla = url.partition("#")
+        base += ("&amp;" if "?" in base else "?") + utm
+        return f'href="{base}' + (f"#{ancla}" if ancla else "") + '"'
+
+    return _HREF_MOVETE.sub(poner, cuerpo)
+
+
 def armar_email(eventos: list[dict], jueves: date) -> tuple[str, str]:
     rango = etiqueta_rango(jueves)
     # Mismos links que la edición: la variante de un título apunta a la
@@ -313,7 +334,7 @@ def armar_email(eventos: list[dict], jueves: date) -> tuple[str, str]:
         + "".join(filas) +
         '</table></td></tr></table>'
     )
-    return subject, cuerpo
+    return subject, _marcar_links(cuerpo, jueves)
 
 
 def _alertar(msg: str) -> None:

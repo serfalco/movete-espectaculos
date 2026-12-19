@@ -53,6 +53,16 @@ class EmailTests(unittest.TestCase):
         self.assertNotIn("<b>Rock", cuerpo)
         self.assertIn("&lt;b&gt;Rock &amp; Roll", cuerpo)
 
+    def test_links_a_movete_llevan_marca_de_newsletter(self):
+        import re
+        evs = [ev("Obra Uno", "2026-10-03 21:00:00", "Sala X")]
+        _, cuerpo = armar_email(evs, date(2026, 10, 1))
+        links = re.findall(r'href="(https://movete\.info[^"]*)"', cuerpo)
+        self.assertTrue(links)
+        for l in links:
+            self.assertEqual(l.count("utm_source=newsletter"), 1, l)
+        self.assertNotIn('src="https://movete.info/?utm', cuerpo)
+
 
 class ImagenTests(unittest.TestCase):
     def test_usa_copia_de_movete_si_existe(self):
