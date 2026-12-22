@@ -406,7 +406,7 @@ CONTACTO_ERRORES = "tresempanadascomedia@gmail.com"
 def limpiar_direccion(direccion: str) -> str:
     """Saca la ciudad repetida ("..., La Plata, La Plata") y la que las
     fuentes le agregan a Berisso y Ensenada, que son otros municipios."""
-    d = re.sub(r"(,\s*La Plata)(?:\s*,\s*La Plata)+$", r"\1", str(direccion or "").strip())
+    d = re.sub(r"((?:^|,\s*)La Plata)(?:\s*,\s*La Plata)+$", r"\1", str(direccion or "").strip())
     return re.sub(r"(,\s*(?:Berisso|Ensenada))\s*,\s*La Plata$", r"\1", d)
 
 
