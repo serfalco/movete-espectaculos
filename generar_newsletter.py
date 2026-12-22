@@ -25,7 +25,7 @@ import urllib.request
 import urllib.error
 from datetime import date
 
-from edicion import jueves_de_edicion, en_esta_semana, etiqueta_rango, MESES_ABR
+from edicion import jueves_de_edicion, en_esta_semana, etiqueta_rango, MESES_ABR, dia_de_salida, es_trasnoche, hora_trasnoche
 from generar_edicion import (
     cargar_eventos,
     normalizar_categorias,
@@ -82,7 +82,7 @@ def _puntaje(ev: dict) -> int:
         p += 2
     if ev.get("imagen"):
         p += 1
-    if parse_fecha(ev["fecha"]).weekday() in (4, 5, 6):  # vie, sab, dom
+    if dia_de_salida(ev["fecha"]).weekday() in (4, 5, 6):  # vie, sab, dom
         p += 2
     return p
 
@@ -104,7 +104,7 @@ def _elegir(candidatos: list[dict], n: int) -> list[dict]:
     while pool and len(elegidos) < n:
         mejor = max(
             pool,
-            key=lambda e: _puntaje(e) - 2 * por_dia.get(e["fecha"][:10], 0),
+            key=lambda e: _puntaje(e) - 2 * por_dia.get(dia_de_salida(e["fecha"]), 0),
         )
         pool.remove(mejor)
         t = evento_titulo(mejor).casefold().strip()
@@ -114,7 +114,8 @@ def _elegir(candidatos: list[dict], n: int) -> list[dict]:
             continue
         titulos.add(t)
         salas.add(sala)
-        por_dia[mejor["fecha"][:10]] = por_dia.get(mejor["fecha"][:10], 0) + 1
+        dia = dia_de_salida(mejor["fecha"])
+        por_dia[dia] = por_dia.get(dia, 0) + 1
         elegidos.append(mejor)
     return sorted(elegidos, key=lambda e: e["fecha"])
 
@@ -181,9 +182,11 @@ def _banner_generico(ev: dict, url: str) -> str:
 
 
 def _cuando(ev: dict) -> str:
-    f = parse_fecha(ev["fecha"])
+    f = dia_de_salida(ev["fecha"])
     h = _hora(ev)
     txt = f"{DIAS_CORTOS[f.weekday()]} {f.day}"
+    if es_trasnoche(ev["fecha"]):
+        return f"Noche del {txt} · desde {hora_trasnoche(ev['fecha'])}"
     return f"{txt} · {h} h" if h else txt
 
 
