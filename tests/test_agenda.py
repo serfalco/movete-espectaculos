@@ -42,5 +42,23 @@ class PaginaAgendaTests(unittest.TestCase):
         self.assertIn("noindex", html)
 
 
+class TarjetasTests(unittest.TestCase):
+    def test_hoy_muestra_un_dia_y_finde_no(self):
+        evs = PaginaAgendaTests.EVS
+        self.assertIn("agenda-siguiente", g.render_pagina_agenda("hoy", evs, date(2026, 10, 22)))
+        self.assertNotIn("agenda-siguiente",
+                         g.render_pagina_agenda("fin-de-semana", evs, date(2026, 10, 22)))
+
+    def test_direccion_sin_ciudad_de_mas(self):
+        self.assertEqual(g.limpiar_direccion("Calle 1 N° 2, La Plata, La Plata"), "Calle 1 N° 2, La Plata")
+        self.assertEqual(g.limpiar_direccion("Av. 122 1618, Berisso, La Plata"), "Av. 122 1618, Berisso")
+        self.assertEqual(g.limpiar_direccion("Calle 1 N° 2, La Plata"), "Calle 1 N° 2, La Plata")
+
+    def test_entradas_solo_si_se_venden(self):
+        feria = ev("Feria Cruce", "2026-10-22 18:00:00", categoria="ferias")
+        self.assertEqual(g.texto_link_tarjeta(feria), "Más info")
+        self.assertEqual(g.texto_link_tarjeta({**feria, "fuente": "livepass"}), "Entradas y más info")
+
+
 if __name__ == "__main__":
     unittest.main()

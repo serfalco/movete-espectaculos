@@ -398,7 +398,26 @@ def aviso_horario(ev: dict) -> str:
 
 # Fuentes que son boleterías: su link lleva a comprar.
 _FUENTES_BOLETERIA = {"livepass", "passline", "plateauno", "teatrocerca"}
+# Además de las boleterías, salas cuya web propia vende o reserva.
+_FUENTES_CON_VENTA = _FUENTES_BOLETERIA | {"alternativa", "teatro_metro", "coliseo", "opera"}
 CONTACTO_ERRORES = "tresempanadascomedia@gmail.com"
+
+
+def limpiar_direccion(direccion: str) -> str:
+    """Saca la ciudad repetida ("..., La Plata, La Plata") y la que las
+    fuentes le agregan a Berisso y Ensenada, que son otros municipios."""
+    d = re.sub(r"(,\s*La Plata)(?:\s*,\s*La Plata)+$", r"\1", str(direccion or "").strip())
+    return re.sub(r"(,\s*(?:Berisso|Ensenada))\s*,\s*La Plata$", r"\1", d)
+
+
+def texto_link_tarjeta(ev: dict) -> str:
+    """'Entradas y más info' solo si hay algo que comprar o reservar: precio
+    informado, o una fuente que vende. Una feria gratis dice 'Más info'."""
+    if modo_gratis(ev):
+        return "Más info"
+    if (_precio(ev) or 0) > 0 or ev.get("fuente") in _FUENTES_CON_VENTA:
+        return "Entradas y más info"
+    return "Más info"
 
 
 def texto_accion(ev: dict) -> str:
@@ -482,8 +501,7 @@ def render_evento(ev: dict, link_obra: bool = True, vidriera: bool = False) -> s
     datos_lugar = venue_info(evento_lugar(ev))
     lugar = esc(datos_lugar["nombre"])
     direccion = str(datos_lugar["direccion"] or ev.get("direccion") or "").strip()
-    # Algunas fuentes ya traen la ciudad y se le sumaba otra vez.
-    direccion = re.sub(r"(,\s*La Plata)(?:\s*,\s*La Plata)+$", r"\1", direccion)
+    direccion = limpiar_direccion(direccion)
     hora = texto_trasnoche(ev["fecha"]) if trasnoche else f"{f.strftime('%H:%M')} hs"
     url = esc(evento_url(ev))
     # Si la sala esta en el catalogo, su nombre linkea a su pagina propia.
@@ -508,7 +526,7 @@ def render_evento(ev: dict, link_obra: bool = True, vidriera: bool = False) -> s
         titulo_html = titulo
     ticket_html = ""
     if url and (oslug or not link_obra):
-        accion = texto_accion(ev) if not link_obra else "Entradas y más info"
+        accion = texto_accion(ev) if not link_obra else texto_link_tarjeta(ev)
         ticket_html = (f'\n      <p class="event-ticket"><a class="card-link" href="{url}" '
                        f'target="_blank" rel="noopener">{esc(accion)} →</a></p>')
     # El elenco va solo en la página de la obra (link_obra=False): en la
@@ -1260,6 +1278,11 @@ def render_html(
     )
     h1 = seo_h1.get(categoria, f"{categoria_label} en La Plata") if categoria else "Qué hacer en La Plata esta semana"
     eyebrow = f"{categoria_label} · Edición {slug}" if categoria else f"En vivo · Edición {slug}"
+    if desde:
+        # Página vigente: se actualiza varias veces por semana. El día de la
+        # edición (el jueves) la hacía parecer vieja.
+        act = hoy_argentina()
+        eyebrow = f"{categoria_label or 'En vivo'} · Actualizado el {act.day}/{act.month}"
     page_url = page_url or (
         f"https://movete.info/en-vivo/{categoria}/" if categoria
         else "https://movete.info/en-vivo/"
@@ -2491,6 +2514,36 @@ _SCRIPT_DIAS_PASADOS = """
 })();
 </script>"""
 
+# /en-vivo/hoy/ trae la semana en el HTML (se regenera tres veces por semana y
+# así sirve todos los días), pero a la vista queda solo el primer día con
+# funciones; el botón va sumando los siguientes. Sin JavaScript se ve todo.
+_SCRIPT_UN_DIA = """
+<script>
+(function () {
+  var dias = Array.prototype.filter.call(document.querySelectorAll(".agenda-compacta .day-block[data-dia]"),
+    function (s) { return s.style.display !== "none"; });
+  if (dias.length < 2) return;
+  dias.slice(1).forEach(function (s) { s.hidden = true; });
+  var manana = new Date(Date.now() + 864e5).toLocaleDateString("en-CA", {timeZone: "America/Argentina/Buenos_Aires"});
+  var pie = document.createElement("p"), boton = document.createElement("button"), i = 1;
+  pie.className = "agenda-siguiente";
+  boton.type = "button"; boton.className = "button";
+  function rotulo() {
+    var s = dias[i], n = s.querySelectorAll(".event-card").length;
+    var dia = s.getAttribute("data-dia") === manana ? "mañana" : s.querySelector("h2").textContent.toLowerCase();
+    boton.textContent = "Ver " + dia + " (" + n + (n === 1 ? " evento)" : " eventos)");
+  }
+  boton.addEventListener("click", function () {
+    var s = dias[i++];
+    s.hidden = false;
+    if (i < dias.length) { s.after(pie); rotulo(); } else { pie.remove(); }
+    s.scrollIntoView({block: "start"});
+    var h = s.querySelector("h2"); h.tabIndex = -1; h.focus({preventScroll: true});
+  });
+  rotulo(); pie.appendChild(boton); dias[0].after(pie);
+})();
+</script>"""
+
 _DIAS_SEMANA = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
 
 
@@ -2621,7 +2674,7 @@ def render_pagina_agenda(tipo: str, eventos: list[dict], hoy: date) -> str:
         h1 = "Qué hacer hoy en La Plata"
         eyebrow = "La Plata · Agenda del día"
         intro = ("Teatro, música en vivo, stand up y más para hoy en La Plata. "
-                 "Más abajo, lo de los próximos días.")
+                 "Al final podés pasar a mañana y a los días que siguen.")
         titulo_agenda = "Agenda día por día"
         otro = '<a href="/en-vivo/fin-de-semana/">Ver este fin de semana →</a>'
     elif tipo == "gratis":
@@ -2695,6 +2748,8 @@ def render_pagina_agenda(tipo: str, eventos: list[dict], hoy: date) -> str:
              '<a href="/en-vivo/">Mirá la cartelera de la semana →</a></p>')
     cuerpo = (bloques + "\n      " + vacia.format(' hidden style="display:none"') if bloques else vacia.format(""))
     cuerpo += _SCRIPT_DIAS_PASADOS
+    if tipo == "hoy" and bloques:
+        cuerpo = f'<div class="agenda-compacta">{cuerpo}</div>' + _SCRIPT_UN_DIA
     accesos = (f'<p class="home-lead">{esc(intro)}</p>\n      <p class="venue-social">{otro} · '
                '<a href="/en-vivo/teatro/">Teatro</a> · <a href="/en-vivo/musica/">Recitales</a> · '
                '<a href="/en-vivo/stand-up/">Stand up</a> · <a href="/en-vivo/gratis/">Gratis</a> · '
