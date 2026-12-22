@@ -29,7 +29,7 @@ import sys
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-from edicion import jueves_de_edicion
+from edicion import dia_de_salida, es_trasnoche, hora_trasnoche, jueves_de_edicion
 from generar_edicion import (
     cargar_eventos,
     normalizar_categorias,
@@ -95,7 +95,7 @@ def _con_fecha(eventos: list[dict]) -> list[dict]:
 
 
 def _del_dia(eventos: list[dict], dia: date) -> list[dict]:
-    return [e for e in eventos if str(e["fecha"])[:10] == dia.isoformat()]
+    return [e for e in eventos if dia_de_salida(e["fecha"]) == dia]
 
 
 def elegir_finde(eventos: list[dict], jueves: date, con_afiche) -> list[dict]:
@@ -106,7 +106,7 @@ def elegir_finde(eventos: list[dict], jueves: date, con_afiche) -> list[dict]:
     esas: un carrusel sin imágenes no se guarda ni se comparte.
     """
     dias = {jueves + timedelta(days=d) for d in (1, 2, 3)}
-    cands = [e for e in eventos if parse_fecha(e["fecha"]).date() in dias]
+    cands = [e for e in eventos if dia_de_salida(e["fecha"]) in dias]
     con_img = [e for e in cands if con_afiche(e)]
     if len(con_img) >= 5:
         cands = con_img
@@ -121,7 +121,7 @@ def elegir_finde(eventos: list[dict], jueves: date, con_afiche) -> list[dict]:
     # sin repetir sala: sin esto el carrusel se llena con el viernes y el sábado.
     por_dia: dict[str, list[dict]] = {}
     for e in elegidos:  # ya vienen en orden de preferencia
-        por_dia.setdefault(str(e["fecha"])[:10], []).append(e)
+        por_dia.setdefault(dia_de_salida(e["fecha"]).isoformat(), []).append(e)
     vistos: set[str] = set()
     unicos: list[dict] = []
     while len(unicos) < TOPE_CARRUSEL and any(por_dia.values()):
@@ -171,9 +171,17 @@ def _titulo(ev: dict) -> str:
 
 
 def _cuando(ev: dict) -> str:
-    f = parse_fecha(ev["fecha"])
+    f = dia_de_salida(ev["fecha"])
+    h = _hora_texto(ev)
+    return f"{DIAS_CORTOS[f.weekday()]} {f.day}" + (f", {h}" if h else "")
+
+
+def _hora_texto(ev: dict) -> str:
+    """'21 h'; en las trasnoches, 'desde la 1 AM' (de la noche que empieza ese día)."""
+    if es_trasnoche(ev["fecha"]):
+        return f"desde {hora_trasnoche(ev['fecha'])}"
     h = _hora(ev)
-    return f"{DIAS_CORTOS[f.weekday()]} {f.day}" + (f", {h} h" if h else "")
+    return f"{h} h" if h else ""
 
 
 def _utm(url: str, red: str, campania: str) -> str:
@@ -204,8 +212,7 @@ def _mencion(ev: dict, cuentas: dict) -> str:
 
 def _linea(ev: dict, cuentas: dict, solo_hora: bool = False) -> str:
     emoji = EMOJI_CAT.get(ev.get("categoria") or "", "✨")
-    h = _hora(ev)
-    cuando = (f"{h} h" if h else "") if solo_hora else _cuando(ev)
+    cuando = _hora_texto(ev) if solo_hora else _cuando(ev)
     prefijo = f"{emoji} {cuando} · " if cuando else f"{emoji} "
     return f"{prefijo}{_titulo(ev)} — {_sala(ev)}{_mencion(ev, cuentas)}"
 
@@ -432,8 +439,8 @@ def placa_tapa(evs: list[dict], jueves: date, afiches: Afiches):
     # Uno por día primero (vie, sáb, dom), así la tapa muestra todo el finde.
     orden, dias = [], set()
     for e in evs:
-        if str(e["fecha"])[:10] not in dias:
-            dias.add(str(e["fecha"])[:10])
+        if dia_de_salida(e["fecha"]).isoformat() not in dias:
+            dias.add(dia_de_salida(e["fecha"]).isoformat())
             orden.append(e)
     orden += [e for e in evs if e not in orden]
     con = [afiches.abrir(e) for e in orden]
@@ -496,9 +503,9 @@ def placa_historia(evs: list[dict], dia: date, afiches: Afiches):
         x = 64 + tw + 36
         ancho = ANCHO - x - 64
         fin = _chip(d, x, y, cat_label(ev.get("categoria") or "otros").upper(), ACENTO, PAPEL, 24)
-        h = _hora(ev)
+        h = _hora_texto(ev)
         if h:
-            d.text((fin + 18, y + 4), f"{h} H", font=_fuente("Bold", 32), fill=TINTA)
+            d.text((fin + 18, y + 4), h.upper(), font=_fuente("Bold", 32), fill=TINTA)
         f_tit, lineas = _titulo_que_entre(d, _titulo(ev), "Bold", ancho, 2, 46, 32)
         yy = _escribir(d, (x, y + 64), lineas, f_tit, TINTA)
         f_sala = _fuente("Regular", 30)

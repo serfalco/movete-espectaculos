@@ -19,6 +19,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 import generar_redes as gr
+from edicion import dia_de_salida
 from generar_edicion import cat_label
 
 AQUI = Path(__file__).resolve().parent
@@ -106,7 +107,7 @@ def elegir_reel(evs: list[dict], jueves: date, afiches: gr.Afiches) -> list[dict
     # De a uno por día (vie, sáb, dom) hasta llenar: que el Reel muestre todo el finde.
     por_dia: dict[str, list[dict]] = {}
     for e in cands:
-        por_dia.setdefault(str(e["fecha"])[:10], []).append(e)
+        por_dia.setdefault(dia_de_salida(e["fecha"]).isoformat(), []).append(e)
     elegidos: list[dict] = []
     while len(elegidos) < TOPE_REEL and any(por_dia.values()):
         for dia in sorted(por_dia):

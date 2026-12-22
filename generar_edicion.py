@@ -31,6 +31,10 @@ from edicion import (
     etiqueta_rango,
     jueves_de_edicion,
     slug_edicion,
+    dia_de_salida,
+    es_trasnoche,
+    hora_trasnoche,
+    texto_trasnoche,
 )
 from imagenes import localizar_imagenes
 from venues import (venue_info, venue_masivo, venue_canonico, venue_slug, venue_instagram, venue_web, venue_imagen,
@@ -427,6 +431,8 @@ def resumen_obra(titulo: str, eventos_obra: list[dict]) -> str:
         except Exception:
             continue
         txt = f"{_DIAS_SEMANA[f.weekday()]} {f.day}/{f.month} a las {f.strftime('%H:%M')}"
+        if es_trasnoche(e["fecha"]):
+            txt = texto_trasnoche(e["fecha"]).replace("Noche", "noche", 1)
         if txt not in fechas:
             fechas.append(txt)
     rubro = "Actividad cultural" if cat == "otros" else cat_label(cat)
@@ -469,6 +475,8 @@ def render_evento(ev: dict, link_obra: bool = True, vidriera: bool = False) -> s
     (Antihéroes). Sale sin data-dia para que el buscador no la cuente dos
     veces ni la filtre; conserva data-inicio para Agendar/Plan."""
     f = parse_fecha(ev["fecha"])
+    trasnoche = es_trasnoche(ev["fecha"])
+    dia = dia_de_salida(ev["fecha"])
     cat = ev.get("categoria", "otros")
     titulo = esc(evento_titulo(ev))
     datos_lugar = venue_info(evento_lugar(ev))
@@ -476,7 +484,7 @@ def render_evento(ev: dict, link_obra: bool = True, vidriera: bool = False) -> s
     direccion = str(datos_lugar["direccion"] or ev.get("direccion") or "").strip()
     # Algunas fuentes ya traen la ciudad y se le sumaba otra vez.
     direccion = re.sub(r"(,\s*La Plata)(?:\s*,\s*La Plata)+$", r"\1", direccion)
-    hora = f.strftime("%H:%M")
+    hora = texto_trasnoche(ev["fecha"]) if trasnoche else f"{f.strftime('%H:%M')} hs"
     url = esc(evento_url(ev))
     # Si la sala esta en el catalogo, su nombre linkea a su pagina propia.
     vc = venue_canonico(evento_lugar(ev))
@@ -487,7 +495,7 @@ def render_evento(ev: dict, link_obra: bool = True, vidriera: bool = False) -> s
         # repetirlo en casi todas las tarjetas sería ruido.
         precio_txt = "Precio no informado"
     precio_html = f'<span class="event-precio" style="font-weight:600">{esc(precio_txt)}</span>' if precio_txt else ""
-    meta = " · ".join(p for p in [f"{hora} hs", lugar_html, precio_html] if p.strip())
+    meta = " · ".join(p for p in [hora, lugar_html, precio_html] if p.strip())
     # El título lleva a la página propia de la obra (enlazado interno: es lo
     # que hace que Google la encuentre y la posicione). La web externa de
     # entradas queda como link aparte.
@@ -539,13 +547,13 @@ def render_evento(ev: dict, link_obra: bool = True, vidriera: bool = False) -> s
 
     return f"""
     <article class="event-card{' has-media' if imagen else ''}{' es-vidriera' if vidriera else ''}" data-category="{esc(cat)}"
-             {'' if vidriera else 'data-dia="' + f.date().isoformat() + '" '}data-precio="{tipo_precio(ev)}"{' data-under="1"' if es_under(ev) else ''} data-franja="{'tarde' if f.hour < 19 else 'noche'}"
+             {'' if vidriera else 'data-dia="' + dia.isoformat() + '" '}data-precio="{tipo_precio(ev)}"{' data-under="1"' if es_under(ev) else ''} data-franja="{'tarde' if f.hour < 19 and not trasnoche else 'noche'}"
              data-texto="{esc(_texto_busqueda(evento_titulo(ev), datos_lugar['nombre'], cat_label(cat)))}"
              data-titulo="{titulo}" data-inicio="{f.strftime('%Y-%m-%dT%H:%M')}" data-lugar="{lugar}"
              data-direccion="{esc(direccion)}" data-link="{esc(('https://movete.info/en-vivo/obra/' + oslug + '/') if oslug else evento_url(ev))}">
       {media_html}
       <div class="event-card-topline">
-        <p class="event-date">{f.day} {MESES_ABR[f.month]}</p>
+        <p class="event-date">{dia.day} {MESES_ABR[dia.month]}</p>
         <p class="pill">{esc(cat_label(cat))}</p>
       </div>
       <h3>{titulo_html}</h3>
@@ -560,7 +568,7 @@ def render_esta_semana(eventos_semana: list[dict]) -> str:
 
     for ev in eventos_semana:
         try:
-            por_dia[parse_fecha(ev["fecha"]).date()].append(ev)
+            por_dia[dia_de_salida(ev["fecha"])].append(ev)
         except Exception:
             continue
 
@@ -601,7 +609,7 @@ def render_esta_semana(eventos_semana: list[dict]) -> str:
 
 _ESTILO_BUSCADOR = """
 <style>
-  .buscador { display: grid; gap: 10px; margin: 8px 0 22px; padding-bottom: 14px; border-bottom: 1px solid var(--line-strong); }
+  .buscador { scroll-margin-top: 120px; display: grid; gap: 10px; margin: 8px 0 22px; padding-bottom: 14px; border-bottom: 1px solid var(--line-strong); }
   .buscador input[type=search] { width: 100%; font: inherit; font-size: 1rem; padding: 11px 14px;
     border: 1px solid var(--line-strong); border-radius: 12px; background: var(--paper); color: var(--ink); }
   .buscador-fila { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
@@ -609,6 +617,12 @@ _ESTILO_BUSCADOR = """
     border-radius: 999px; border: 1px solid var(--line-strong); background: transparent; color: var(--ink); cursor: pointer; }
   .buscador-fila button[aria-pressed=true] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
   .buscador-cuenta { margin: 0; font-size: .85rem; color: var(--muted); }
+  .buscador-mas { margin: 0 0 28px; }
+  .buscador-mas h2 { font-size: 1.15rem; margin: 18px 0 6px; }
+  .buscador-mas ul { list-style: none; margin: 0; padding: 0; }
+  .buscador-mas li { padding: 10px 0; border-bottom: 1px solid var(--line-strong); line-height: 1.4; }
+  .buscador-mas li a { font-weight: 600; }
+  .buscador-mas small { display: block; color: var(--muted); font-size: .88rem; }
   [data-sin-resultados] button { font: inherit; margin-left: 4px; padding: 4px 12px; border-radius: 999px;
     border: 1px solid var(--line-strong); background: transparent; color: var(--ink); cursor: pointer; }
   .buscador-cuenta button { font: inherit; background: none; border: 0; padding: 0; color: inherit; text-decoration: underline; cursor: pointer; }
@@ -648,7 +662,8 @@ def render_buscador(cats: list[str], hay_gratis: bool = False) -> str:
       <p class="buscador-cuenta" aria-live="polite"></p>
     </div>
     <p class="empty" data-sin-resultados style="display:none">No hay nada con esos filtros.
-      <button type="button" data-limpiar>Ver toda la semana</button></p>"""
+      <button type="button" data-limpiar>Ver toda la semana</button></p>
+    <div class="buscador-mas" data-buscador-mas aria-live="polite" hidden></div>"""
 
 
 _SCRIPT_BUSCADOR = """
@@ -663,7 +678,67 @@ _SCRIPT_BUSCADOR = """
   var select = barra.querySelector('[data-f="cat"]');
   var cuenta = barra.querySelector(".buscador-cuenta");
   var vacio = raiz.querySelector("[data-sin-resultados]");
+  var mas = raiz.querySelector("[data-buscador-mas]");
   var estado = { q: "", dia: "", franja: "", cat: "", precio: "" };
+
+  // Salas y funciones que no están en esta página (de acá a varios meses):
+  // salen de /widget/eventos.json, que se baja recién con la primera búsqueda.
+  var agenda = null;
+  function pedirAgenda() {
+    if (!agenda) {
+      agenda = fetch("/widget/eventos.json").then(function (r) { return r.ok ? r.json() : null; })
+        .catch(function () { return null; });
+    }
+    return agenda;
+  }
+  function nodo(tipo, texto) { var e = document.createElement(tipo); if (texto) e.textContent = texto; return e; }
+  function fechaCorta(f) {
+    // Hasta las 6 de la mañana es la noche del día anterior, como en las tarjetas.
+    var d = new Date(f + ":00"), trasnoche = d.getHours() < 6;
+    if (trasnoche) d.setDate(d.getDate() - 1);
+    var dia = d.toLocaleDateString("es-AR", { weekday: "short" }) + " " + d.getDate() + "/" + (d.getMonth() + 1);
+    return trasnoche ? "Noche del " + dia : dia + ", " + f.slice(11) + " hs";
+  }
+  function bloque(titulo, filas) {
+    if (!filas.length) return;
+    var ul = nodo("ul");
+    filas.forEach(function (x) {
+      var li = nodo("li"), a = nodo("a", x.t);
+      a.href = x.u; li.appendChild(a);
+      if (x.d) li.appendChild(nodo("small", x.d));
+      ul.appendChild(li);
+    });
+    mas.appendChild(nodo("h2", titulo)); mas.appendChild(ul);
+  }
+  function buscarMas(n) {
+    if (!mas) return;
+    var q = estado.q.trim();
+    if (q.length < 3 || estado.dia || estado.franja || estado.precio) { mas.hidden = true; return; }
+    pedirAgenda().then(function (datos) {
+      if (!datos || estado.q.trim() !== q) return;
+      var palabras = sinAcentos(q).split(/\\s+/).filter(Boolean);
+      var coincide = function (t) { t = sinAcentos(t); return palabras.every(function (p) { return t.indexOf(p) !== -1; }); };
+      var enPagina = {};
+      tarjetas.forEach(function (t) { enPagina[(t.getAttribute("data-link") || "").replace(/^https?:\\/\\/[^/]+/, "") + t.getAttribute("data-inicio")] = 1; });
+      var ahora = new Date(Date.now() - 6 * 36e5).toLocaleString("sv-SE", { timeZone: "America/Argentina/Buenos_Aires" }).slice(0, 16).replace(" ", "T");
+      var funciones = datos.eventos.filter(function (e) {
+        return e.f >= ahora && !enPagina[e.u + e.f] && (!estado.cat || e.c === estado.cat) && coincide(e.t + " " + e.s);
+      });
+      var salas = estado.cat ? [] : (datos.directorio || datos.salas || []).filter(function (s) { return coincide(s.nombre); });
+      mas.textContent = "";
+      bloque(funciones.length === 1 ? "Otra fecha en agenda" : "Más fechas en agenda", funciones.slice(0, 12).map(function (e) {
+        return { t: e.t, u: e.u, d: fechaCorta(e.f) + " · " + e.s };
+      }));
+      bloque(salas.length === 1 ? "Sala" : "Salas", salas.slice(0, 6).map(function (s) {
+        return { t: s.nombre, u: "/en-vivo/sala/" + s.slug + "/", d: s.direccion || "" };
+      }));
+      mas.hidden = !mas.firstChild;
+      if (!mas.hidden && !n) {
+        vacio.style.display = "none";
+        cuenta.firstChild.textContent = "Nada en los próximos días, pero encontramos esto · ";
+      }
+    });
+  }
 
   function sinAcentos(t) { return t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }
   function iso(d) { return d.toLocaleDateString("en-CA", { timeZone: "America/Argentina/Buenos_Aires" }); }
@@ -679,7 +754,7 @@ _SCRIPT_BUSCADOR = """
   function esFinde(dia) { return dia >= findeIni && dia <= findeFin; }
 
   function aplicar() {
-    var palabras = sinAcentos(estado.q).split(/\s+/).filter(Boolean);
+    var palabras = sinAcentos(estado.q).split(/\\s+/).filter(Boolean);
     var n = 0;
     tarjetas.forEach(function (t) {
       var d = t.getAttribute("data-dia");
@@ -698,6 +773,7 @@ _SCRIPT_BUSCADOR = """
     var filtrando = estado.q || estado.dia || estado.franja || estado.cat || estado.precio;
     cuenta.innerHTML = filtrando ? n + (n === 1 ? " evento" : " eventos") + ' · <button type="button" data-limpiar>limpiar filtros</button>' : tarjetas.length + " eventos esta semana";
     vacio.style.display = n ? "none" : "";
+    buscarMas(n);
     barra.querySelectorAll("[data-grupo]").forEach(function (g) {
       g.querySelectorAll("button").forEach(function (b) {
         b.setAttribute("aria-pressed", b.getAttribute("data-v") === estado[g.getAttribute("data-grupo")] ? "true" : "false");
@@ -729,6 +805,12 @@ _SCRIPT_BUSCADOR = """
   });
   raiz.addEventListener("click", function (e) { if (e.target.closest("[data-limpiar]")) limpiar(); });
   aplicar();
+  // Quien llega con una búsqueda hecha (desde la portada o un link) va directo
+  // al buscador con sus resultados, sin pasar por el encabezado.
+  if (estado.q && !location.hash) {
+    if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+    barra.scrollIntoView({ block: "start" });
+  }
 })();
 </script>"""
 
@@ -740,6 +822,8 @@ def render_lo_que_se_viene(eventos: list[dict], jueves: date) -> str:
     for ev in eventos:
         fecha = ev.get("fecha", "")
         if not fecha or en_esta_semana(fecha, jueves):
+            continue
+        if dia_de_salida(fecha) < jueves:  # la trasnoche de anoche ya pasó
             continue
 
         vm = venue_masivo(evento_lugar(ev))
@@ -1554,7 +1638,7 @@ _DIAS_CORTOS = ["lun", "mar", "mié", "jue", "vie", "sáb", "dom"]
 def _fecha_corta(ev: dict) -> str:
     """'vie 26/9' a partir de 'YYYY-MM-DD HH:MM:SS'; '' si no se puede."""
     try:
-        d = date.fromisoformat((ev.get("fecha") or "")[:10])
+        d = dia_de_salida(ev.get("fecha") or "")
     except ValueError:
         return ""
     return f"{_DIAS_CORTOS[d.weekday()]} {d.day}/{d.month}"
@@ -1894,6 +1978,9 @@ def titulo_y_descripcion_obra(titulo: str, eventos_obra: list[dict]) -> tuple[st
         colas = [f" ({cuando}, {sala_t})" if cuando and sala_t else "",
                  f" ({cuando})" if cuando else ""]
         desc = f"{titulo} en La Plata: {cuando}" + (f" a las {hora} h" if hora else "")
+        if es_trasnoche(eventos_obra[0].get("fecha")):
+            desc = (f"{titulo} en La Plata: noche del {cuando}, "
+                    f"desde {hora_trasnoche(eventos_obra[0]['fecha'])}")
         desc += f" en {donde}" if donde else ""
     else:
         desde, hasta = _fecha_corta(eventos_obra[0]), _fecha_corta(eventos_obra[-1])
@@ -1942,7 +2029,7 @@ def datos_ultima_funcion(titulo: str, eventos_obra: list[dict]) -> dict:
     vc = venue_canonico(evento_lugar(ev)) or {}
     imagen = next((str(e.get("imagen") or "").strip() for e in eventos_obra
                    if str(e.get("imagen") or "").strip()), "")
-    return {"titulo": titulo, "fecha": (ev.get("fecha") or "")[:10],
+    return {"titulo": titulo, "fecha": dia_de_salida(ev["fecha"]).isoformat() if ev.get("fecha") else "",
             "sala": vc.get("nombre") or venue_info(evento_lugar(ev))["nombre"],
             "sala_slug": vc.get("slug", ""), "categoria": ev.get("categoria", "otros"),
             "imagen": imagen}
@@ -2053,7 +2140,7 @@ def indice_recomendaciones(eventos_por_obra: dict[str, list[dict]],
             "sala": vi["nombre"],
             "sala_slug": vc.get("slug", ""),
             "geo": (vi["lat"], vi["lng"]) if vi.get("lat") is not None else None,
-            "dias": sorted({(e.get("fecha") or "")[:10] for e in evs if e.get("fecha")}),
+            "dias": sorted({dia_de_salida(e["fecha"]).isoformat() for e in evs if e.get("fecha")}),
             "orden": primera.get("fecha", ""),
             "cuando": _fecha_corta(primera),
         }
@@ -2121,7 +2208,7 @@ def boton_whatsapp(titulo: str, ev: dict, page_url: str) -> str:
     (sin referer) ya son ~20 % del total y casi todas vienen de links
     compartidos: cada envío trae gente nueva sin depender de nadie."""
     try:
-        f = parse_fecha(ev["fecha"])
+        f = dia_de_salida(ev["fecha"])
         cuando = f"el {_DIAS_SEMANA[f.weekday()]} {f.day}/{f.month}"
     except Exception:
         cuando = ""
@@ -2372,12 +2459,15 @@ _SCRIPT_DIAS_PASADOS = """
 <script>
 (function () {
   var hoy = new Date().toLocaleDateString("en-CA", {timeZone: "America/Argentina/Buenos_Aires"});
+  // Los bloques del día siguen a la vista hasta las 6: a la 1 de la madrugada
+  // las fiestas de esa noche recién empiezan.
+  var noche = new Date(Date.now() - 6 * 36e5).toLocaleDateString("en-CA", {timeZone: "America/Argentina/Buenos_Aires"});
   var visibles = 0;
   document.querySelectorAll("[data-hasta]").forEach(function (s) {
-    if (s.getAttribute("data-hasta") < hoy) { s.style.display = "none"; }
+    if (s.getAttribute("data-hasta") < noche) { s.style.display = "none"; }
   });
   document.querySelectorAll("[data-dia]").forEach(function (s) {
-    if (s.getAttribute("data-dia") < hoy) { s.style.display = "none"; } else { visibles++; }
+    if (s.getAttribute("data-dia") < noche) { s.style.display = "none"; } else { visibles++; }
     if (s.getAttribute("data-dia") === hoy) {
       var h = s.querySelector("h2"); if (h) { h.textContent = "Hoy · " + h.textContent; }
     }
@@ -2413,7 +2503,7 @@ def _bloques_por_dia(eventos: list[dict], dias: list[date]) -> tuple[str, list[d
     por_dia: dict[date, list[dict]] = defaultdict(list)
     for ev in eventos:
         try:
-            d = parse_fecha(ev["fecha"]).date()
+            d = dia_de_salida(ev["fecha"])
         except Exception:
             continue
         if d in dias:
@@ -2700,10 +2790,13 @@ def _item_fiesta(ev: dict) -> str:
     if slug:
         titulo = f'<a href="/en-vivo/obra/{slug}/">{titulo}</a>'
     f = parse_fecha(ev["fecha"])
-    datos = [_fecha_corta(ev), f"{f.strftime('%H:%M')} h",
+    cuando = [_fecha_corta(ev), f"{f.strftime('%H:%M')} h"]
+    if es_trasnoche(ev["fecha"]):
+        cuando = [f"noche del {_fecha_corta(ev)}, desde {hora_trasnoche(ev['fecha'])}"]
+    datos = [*cuando,
              esc(venue_info(evento_lugar(ev))["nombre"] or "")]
     precio = texto_precio(ev)
-    return (f'<li data-hasta="{f.date().isoformat()}">{titulo}: '
+    return (f'<li data-hasta="{dia_de_salida(ev['fecha']).isoformat()}">{titulo}: '
             + ", ".join(d for d in datos if d) + (f" ({esc(precio)})" if precio else "") + "</li>")
 
 
@@ -2718,7 +2811,7 @@ def bloque_resumen_fiestas(eventos: list[dict], hoy: date) -> str:
     y = fin.year
     evs = []
     for ev in sorted(eventos, key=lambda e: e.get("fecha", "")):
-        f = parse_fecha(ev["fecha"])
+        f = datetime.combine(dia_de_salida(ev["fecha"]), parse_fecha(ev["fecha"]).time())
         if f.date() >= hoy and _es_noche_de_fiestas(f.date()):
             evs.append((f, ev))
     cenas = [ev for f, ev in evs
@@ -2735,22 +2828,17 @@ def bloque_resumen_fiestas(eventos: list[dict], hoy: date) -> str:
             (f"Fiestas de Año Nuevo {y} en La Plata (31/12 y 1/1)", anio_nuevo)):
         if not lista:
             continue
-        hasta = max(e["fecha"][:10] for e in lista)
-        nota = ""
-        if lista is navidad and any(
-                (f.month, f.day) == (12, 24) and f.hour < 6 for f, e in evs if e in navidad):
-            nota = ('<p style="font-size:.9em;opacity:.8">En las que figuran el 24 de madrugada, '
-                    'confirmá con la organización si es la noche del 23 o la del 24.</p>')
+        hasta = max(dia_de_salida(e["fecha"]) for e in lista).isoformat()
         partes.append(f'\n      <section class="fiestas-resumen" data-hasta="{hasta}">'
                       f'<h2>{esc(h2)}</h2><ul style="line-height:1.7">'
-                      + "".join(_item_fiesta(e) for e in lista) + f"</ul>{nota}</section>")
+                      + "".join(_item_fiesta(e) for e in lista) + "</ul></section>")
     return "".join(partes)
 
 
 def enlace_fiestas(eventos_obra: list[dict]) -> str:
     """En las fichas de esas noches, arriba: quien llega a una cena o fiesta
     puntual puede ver el resto."""
-    if not any(_es_noche_de_fiestas(parse_fecha(e["fecha"]).date())
+    if not any(_es_noche_de_fiestas(dia_de_salida(e["fecha"]))
                for e in eventos_obra if e.get("fecha")):
         return ""
     return ('\n      <p style="margin-top:14px"><a href="/en-vivo/fiestas/">'
@@ -2911,7 +2999,7 @@ def completar_imagen_de_sala(eventos: list[dict]) -> int:
     return n
 
 
-def datos_widget(eventos: list[dict], hoy: date) -> dict:
+def datos_widget(eventos: list[dict], hoy: date, directorio: list[dict] | None = None) -> dict:
     """Datos de la cartelera insertable (/widget/): funciones de hoy en adelante.
 
     Lo lee /widget/ (un iframe que otros sitios pegan en su página). Claves
@@ -2947,13 +3035,17 @@ def datos_widget(eventos: list[dict], hoy: date) -> dict:
     salas = sorted({(e["ss"], e["s"]) for e in salida if e["ss"]}, key=lambda x: x[1].lower())
     return {"generado": datetime.now().strftime("%Y-%m-%dT%H:%M"),
             "salas": [{"slug": a, "nombre": b} for a, b in salas],
+            # Todas las salas con página, tengan o no funciones: las usa el
+            # buscador de la cartelera ("metro" -> Teatro Metro).
+            "directorio": directorio or [],
             "eventos": salida}
 
 
-def escribir_datos_widget(eventos: list[dict], root: Path, hoy: date) -> int:
+def escribir_datos_widget(eventos: list[dict], root: Path, hoy: date,
+                          directorio: list[dict] | None = None) -> int:
     destino = root / "widget" / "eventos.json"
     destino.parent.mkdir(parents=True, exist_ok=True)
-    datos = datos_widget(eventos, hoy)
+    datos = datos_widget(eventos, hoy, directorio)
     destino.write_text(json.dumps(datos, ensure_ascii=False, separators=(",", ":")),
                        encoding="utf-8")
     return len(datos["eventos"])
@@ -3181,8 +3273,8 @@ def generar(eventos_json_path: str, output_dir: str, hoy: date | None = None,
                                         anteriores_por_sala.get(d.name, [])[:40]), encoding="utf-8")
 
     # Directorio de salas: /en-vivo/sala/
+    salas_idx = []
     if sala_root.is_dir():
-        salas_idx = []
         for d in sorted(sala_root.iterdir()):
             if not (d.is_dir() and (d / "index.html").exists()):
                 continue
@@ -3201,7 +3293,8 @@ def generar(eventos_json_path: str, output_dir: str, hoy: date | None = None,
         encoding="utf-8",
     )
 
-    n_widget = escribir_datos_widget(eventos, out.parent, hoy_real or hoy_argentina())
+    n_widget = escribir_datos_widget(eventos, out.parent, hoy_real or hoy_argentina(), [
+        {"slug": s["slug"], "nombre": s["nombre"], "direccion": s["direccion"] or ""} for s in salas_idx])
     print(f"[widget] {n_widget} funciones en /widget/eventos.json")
 
     n_alias = escribir_redirects_alias(out.parent, alias_total)
