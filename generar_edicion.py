@@ -474,6 +474,8 @@ def render_evento(ev: dict, link_obra: bool = True, vidriera: bool = False) -> s
     datos_lugar = venue_info(evento_lugar(ev))
     lugar = esc(datos_lugar["nombre"])
     direccion = str(datos_lugar["direccion"] or ev.get("direccion") or "").strip()
+    # Algunas fuentes ya traen la ciudad y se le sumaba otra vez.
+    direccion = re.sub(r"(,\s*La Plata)(?:\s*,\s*La Plata)+$", r"\1", direccion)
     hora = f.strftime("%H:%M")
     url = esc(evento_url(ev))
     # Si la sala esta en el catalogo, su nombre linkea a su pagina propia.
@@ -2274,6 +2276,7 @@ def render_pagina_obra(slug: str, eventos_obra: list[dict], jueves: date,
             bloque_intro += (f'\n      <p style="margin-top:14px"><a class="button" href="{esc(evento_url(prox))}" '
                              f'target="_blank" rel="noopener">{esc(texto_accion(prox))}</a></p>')
         bloque_intro += boton_whatsapp(titulo, eventos_obra[0], page_url)
+        bloque_intro += enlace_fiestas(eventos_obra)
         bloque_eventos += link_avisar_error(titulo, page_url)
     elif ultima and ultima.get("fecha") and (
             jueves - date.fromisoformat(ultima["fecha"][:10])).days <= DIAS_OBRA_PASADA_INDEXADA:
@@ -2370,6 +2373,9 @@ _SCRIPT_DIAS_PASADOS = """
 (function () {
   var hoy = new Date().toLocaleDateString("en-CA", {timeZone: "America/Argentina/Buenos_Aires"});
   var visibles = 0;
+  document.querySelectorAll("[data-hasta]").forEach(function (s) {
+    if (s.getAttribute("data-hasta") < hoy) { s.style.display = "none"; }
+  });
   document.querySelectorAll("[data-dia]").forEach(function (s) {
     if (s.getAttribute("data-dia") < hoy) { s.style.display = "none"; } else { visibles++; }
     if (s.getAttribute("data-dia") === hoy) {
@@ -2641,11 +2647,11 @@ TEMPORADAS = {
     },
     "fiestas": {
         "rango": lambda y: (date(y, 12, 15), date(y + 1, 1, 6)),
-        "title": "Navidad y Año Nuevo en La Plata · Shows y salidas · MoVeTe",
+        "title": "Navidad y Año Nuevo {fin} en La Plata: fiestas y cenas · MoVeTe",
         "h1": "Navidad y Año Nuevo en La Plata",
         "intro": ("Shows, recitales, ferias y salidas para las fiestas de fin de año en La Plata, "
                   "de mediados de diciembre a Reyes."),
-        "desc": "Qué hacer en las fiestas en La Plata: {n} funciones entre Navidad, Año Nuevo y Reyes. Teatro, música, ferias y más, con horarios.",
+        "desc": "Fiestas de Navidad y Año Nuevo en La Plata: cenas, fiestas, ferias y shows. {n} salidas hasta Reyes, con día, hora, lugar y precio.",
     },
     "carnaval": {
         "rango": lambda y: (_pascua(y) - timedelta(days=50), _pascua(y) - timedelta(days=47)),
@@ -2683,6 +2689,74 @@ def rango_temporada(slug: str, hoy: date) -> tuple[date, date]:
     return rango(hoy.year + 1)
 
 
+def _es_noche_de_fiestas(d: date) -> bool:
+    return (d.month, d.day) in {(12, 24), (12, 25), (12, 31), (1, 1)}
+
+
+def _item_fiesta(ev: dict) -> str:
+    """'Cena de Navidad: jue 24/12, 21:00 h, Hotel Land Plaza ($110.000)'."""
+    slug = obra_slug(ev)
+    titulo = esc(_sin_gritos(evento_titulo(ev)))
+    if slug:
+        titulo = f'<a href="/en-vivo/obra/{slug}/">{titulo}</a>'
+    f = parse_fecha(ev["fecha"])
+    datos = [_fecha_corta(ev), f"{f.strftime('%H:%M')} h",
+             esc(venue_info(evento_lugar(ev))["nombre"] or "")]
+    precio = texto_precio(ev)
+    return (f'<li data-hasta="{f.date().isoformat()}">{titulo}: '
+            + ", ".join(d for d in datos if d) + (f" ({esc(precio)})" if precio else "") + "</li>")
+
+
+def bloque_resumen_fiestas(eventos: list[dict], hoy: date) -> str:
+    """Respuesta directa arriba de /en-vivo/fiestas/.
+
+    Los registros de dic/2026 mostraron que ChatGPT consulta esta página más
+    que casi cualquier otra y que la gente llega buscando cenas de Nochebuena
+    y fiestas de Navidad y Año Nuevo, que quedaban mezcladas con las ferias
+    de toda la quincena. Solo datos que ya están en las tarjetas."""
+    _, fin = rango_temporada("fiestas", hoy)
+    y = fin.year
+    evs = []
+    for ev in sorted(eventos, key=lambda e: e.get("fecha", "")):
+        f = parse_fecha(ev["fecha"])
+        if f.date() >= hoy and _es_noche_de_fiestas(f.date()):
+            evs.append((f, ev))
+    cenas = [ev for f, ev in evs
+             if (f.month, f.day) in {(12, 24), (12, 31)} and f.hour >= 19
+             and re.search(r"\bcenas?\b", f"{evento_titulo(ev)} {ev.get('sinopsis') or ''}", re.I)]
+    navidad = [ev for f, ev in evs if f.month == 12 and f.day in (24, 25) and ev not in cenas]
+    anio_nuevo = [ev for f, ev in evs if (f.month, f.day) in {(12, 31), (1, 1)} and ev not in cenas]
+    noches = [n for dia, n in ((24, "Nochebuena"), (31, "Fin de Año"))
+              if any(parse_fecha(e["fecha"]).day == dia for e in cenas)]
+    partes = []
+    for h2, lista in (
+            (f"Dónde cenar en {' y '.join(noches)} en La Plata", cenas),
+            (f"Fiestas y salidas de Navidad en La Plata (24 y 25/12/{y - 1})", navidad),
+            (f"Fiestas de Año Nuevo {y} en La Plata (31/12 y 1/1)", anio_nuevo)):
+        if not lista:
+            continue
+        hasta = max(e["fecha"][:10] for e in lista)
+        nota = ""
+        if lista is navidad and any(
+                (f.month, f.day) == (12, 24) and f.hour < 6 for f, e in evs if e in navidad):
+            nota = ('<p style="font-size:.9em;opacity:.8">En las que figuran el 24 de madrugada, '
+                    'confirmá con la organización si es la noche del 23 o la del 24.</p>')
+        partes.append(f'\n      <section class="fiestas-resumen" data-hasta="{hasta}">'
+                      f'<h2>{esc(h2)}</h2><ul style="line-height:1.7">'
+                      + "".join(_item_fiesta(e) for e in lista) + f"</ul>{nota}</section>")
+    return "".join(partes)
+
+
+def enlace_fiestas(eventos_obra: list[dict]) -> str:
+    """En las fichas de esas noches, arriba: quien llega a una cena o fiesta
+    puntual puede ver el resto."""
+    if not any(_es_noche_de_fiestas(parse_fecha(e["fecha"]).date())
+               for e in eventos_obra if e.get("fecha")):
+        return ""
+    return ('\n      <p style="margin-top:14px"><a href="/en-vivo/fiestas/">'
+            'Ver todas las cenas y fiestas de Navidad y Año Nuevo en La Plata →</a></p>')
+
+
 def render_pagina_temporada(slug: str, eventos: list[dict], hoy: date) -> str:
     t = TEMPORADAS[slug]
     ini, fin = rango_temporada(slug, hoy)
@@ -2692,6 +2766,12 @@ def render_pagina_temporada(slug: str, eventos: list[dict], hoy: date) -> str:
                if e.get("categoria") != "cine" and e.get("fecha")]
     bloques, usados = _bloques_por_dia(eventos, dias)
     n = len(usados)
+    titulo_agenda = "Agenda día por día"
+    if slug == "fiestas":
+        resumen = bloque_resumen_fiestas(usados, hoy)
+        if resumen:
+            bloques = resumen + bloques
+            titulo_agenda = "Cenas, fiestas y agenda día por día"
     vacia = ('<p class="empty" id="agenda-vacia"{}>Todavía no hay funciones cargadas para '
              'estas fechas: se suman a medida que las salas las anuncian. '
              '<a href="/en-vivo/">Mirá la cartelera de esta semana →</a></p>')
@@ -2707,7 +2787,7 @@ def render_pagina_temporada(slug: str, eventos: list[dict], hoy: date) -> str:
                      if str(e.get("imagen_grande") or "").strip()),
                     "https://movete.info/assets/images/og-image.png")
     html_doc = PLANTILLA_VENUE.format(
-        page_title=esc(t["title"]),
+        page_title=esc(t["title"].format(fin=fin.year)),
         page_description=esc(recortar_desc(t["desc"].format(n=n))),
         page_url=esc(f"https://movete.info/en-vivo/{slug}/"),
         og_image=esc(og_image),
@@ -2715,7 +2795,7 @@ def render_pagina_temporada(slug: str, eventos: list[dict], hoy: date) -> str:
         eyebrow=esc(f"La Plata · {rango_txt}"),
         h1=esc(t["h1"]),
         bloque_mapa=accesos,
-        titulo_agenda=esc("Agenda día por día"),
+        titulo_agenda=esc(titulo_agenda),
         bloque_eventos=cuerpo,
         anio=hoy.year,
     )
