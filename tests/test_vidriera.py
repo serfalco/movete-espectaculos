@@ -13,11 +13,11 @@ class VidrieraTests(unittest.TestCase):
 
     def test_antiheroes_no_duplica_en_el_buscador(self):
         html = g.render_antiheroes([EV])
-        self.assertNotIn("data-dia=", html)
-        self.assertIn("es-vidriera", html)
-        # Agendar y Plan siguen andando: necesitan data-inicio y data-titulo.
-        self.assertIn('data-inicio="2026-12-17T19:00"', html)
-        self.assertIn('data-titulo="Cierre del año"', html)
+        # Lista corta, sin tarjeta: no se lee como un evento repetido.
+        self.assertNotIn("event-card", html)
+        self.assertIn("antiheroes-lista", html)
+        self.assertIn("Cierre del año", html)
+        self.assertIn("19:00", html)
 
 
 if __name__ == "__main__":

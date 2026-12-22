@@ -915,15 +915,30 @@ def elegir_antiheroes(eventos: list[dict], jueves: date, cuentas: dict, n: int =
 
 
 def render_antiheroes(eventos_ah: list[dict]) -> str:
+    """Lista corta, no tarjetas: los antihéroes ya están en la lista por
+    día, y repetir la tarjeta entera se leía como un evento duplicado
+    (22/12/2026). Cada ítem lleva a la ficha de la obra."""
     if not eventos_ah:
         return ""
-    cards = "\n".join(render_evento(ev, vidriera=True) for ev in eventos_ah)
+    items = []
+    for ev in eventos_ah:
+        f = parse_fecha(ev["fecha"])
+        titulo = esc(evento_titulo(ev))
+        oslug = obra_slug(ev)
+        href = f"/en-vivo/obra/{oslug}/" if oslug else evento_url(ev)
+        enlace = f'<a href="{esc(href)}">{titulo}</a>' if href else titulo
+        lugar = esc(venue_info(evento_lugar(ev))["nombre"])
+        cuando = f"{_DIAS_SEMANA[f.weekday()]} {f.day}/{f.month} · {f.strftime('%H:%M')} hs"
+        items.append(
+            f'<li>{enlace}<span class="antiheroes-cuando">{esc(cat_label(ev.get("categoria", "otros")))}'
+            f' · {esc(cuando)} · {lugar}</span></li>'
+        )
     return f"""
     <section id="antiheroes" class="section antiheroes" aria-label="Antihéroes de la semana">
       <p class="eyebrow antiheroes-eyebrow">★ Antihéroes de la semana</p>
       <h2>Los que casi nadie mira</h2>
       <p class="antiheroes-sub">Lo más chico y menos masivo de la semana, elegido al azar. Bancá la escena. 💛</p>
-      <div class="grid cards">{cards}</div>
+      <ul class="antiheroes-lista">{"".join(items)}</ul>
     </section>
     """
 
