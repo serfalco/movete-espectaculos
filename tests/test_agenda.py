@@ -51,6 +51,7 @@ class TarjetasTests(unittest.TestCase):
 
     def test_direccion_sin_ciudad_de_mas(self):
         self.assertEqual(g.limpiar_direccion("Calle 1 N° 2, La Plata, La Plata"), "Calle 1 N° 2, La Plata")
+        self.assertEqual(g.limpiar_direccion("La Plata, La Plata"), "La Plata")
         self.assertEqual(g.limpiar_direccion("Av. 122 1618, Berisso, La Plata"), "Av. 122 1618, Berisso")
         self.assertEqual(g.limpiar_direccion("Calle 1 N° 2, La Plata"), "Calle 1 N° 2, La Plata")
 
