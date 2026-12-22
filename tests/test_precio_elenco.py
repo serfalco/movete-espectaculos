@@ -123,7 +123,7 @@ class FichaAccionTests(unittest.TestCase):
             self.assertEqual(ge._huella(a), ge._huella(b))
 
     def test_cartelera_sigue_con_el_texto_de_siempre(self):
-        self.assertIn("Entradas y más info", ge.render_evento(ev()))
+        self.assertIn("Entradas y más info", ge.render_evento({**ev(), "fuente": "livepass"}))
 
 
 class GratisYGorraTests(unittest.TestCase):
