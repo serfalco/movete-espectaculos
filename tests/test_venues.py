@@ -114,11 +114,11 @@ class VenueCanonicoTests(unittest.TestCase):
         self.assertFalse(info["masivo"])
         self.assertIn("Calle 43", info["direccion"])
 
-    def test_masivo_tiene_pagina_pero_sin_direccion(self):
+    def test_masivo_tiene_pagina_y_direccion(self):
         info = venue_canonico("Estadio Único Diego Maradona")
         self.assertIsNotNone(info)
         self.assertTrue(info["masivo"])
-        self.assertEqual(info["direccion"], "")
+        self.assertEqual(info["direccion"], "Av. 25 y Av. 32, La Plata")
         self.assertEqual(info["slug"], "estadio-unico-diego-maradona")
 
     def test_sala_confirmada_trae_coordenadas(self):
@@ -230,3 +230,34 @@ def test_pagina_de_sala_lleva_geo_solo_si_lo_tiene():
     sin = ge.render_pagina_venue(venue_canonico("Sala de Prueba"), [], date(2026, 11, 19), [])
     place = next(d for d in _json_ld(sin) if d.get("@type") == "Place")
     assert "geo" not in place
+
+
+def test_todas_las_masivas_tienen_direccion():
+    from venues import VENUES_MASIVOS
+    for nombre, _ in VENUES_MASIVOS.values():
+        assert venue_canonico(nombre)["direccion"], nombre
+    assert venue_canonico("Estadio UNO")["direccion"] != venue_canonico("Estadio Único")["direccion"]
+
+
+def test_dias_habituales_solo_con_mayoria_clara():
+    import generar_edicion as ge
+    viernes = [f"2026-10-{d:02d}" for d in (2, 9, 16, 23, 30)]
+    sabados = [f"2026-10-{d:02d}" for d in (3, 10, 17, 24)]
+    assert ge.dias_habituales(viernes + sabados) == "viernes y sábados"
+    assert ge.dias_habituales(viernes) == ""
+    assert ge.dias_habituales([f"2026-10-{d:02d}" for d in range(1, 15)]) == ""
+
+
+def test_sala_sobre_cerca_y_cerrada():
+    from datetime import date
+    import generar_edicion as ge
+    hoy = date(2026, 12, 23)
+    salas = [venue_canonico(n) for n in ("Teatro Argentino", "Teatro Metro", "Casa Unclan", "Teatro Coliseo Podestá")]
+    html = ge.render_pagina_venue(salas[0], [], hoy, [], salas)
+    assert "Alberto Ginastera" in html and "queda en Av. 51 entre 9 y 10" in html
+    cerca = html.split("Otras salas cerca")[1].split("</ul>")[0]
+    assert "/en-vivo/sala/teatro-coliseo-podesta/" in cerca
+    assert "teatro-argentino" not in cerca and "casa-unclan" not in cerca
+    cerrada = ge.render_pagina_venue(salas[2], [], hoy, [], salas)
+    assert "cerró el 20 de diciembre de 2026" in cerrada
+    assert "semana que viene" not in cerrada and "FAQPage" not in cerrada

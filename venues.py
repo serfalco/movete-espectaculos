@@ -639,6 +639,15 @@ VENUES_DIRECCIONES = {
                ['bunker refugio de sabores', 'bunker platense'], (-34.911518, -57.94963)),
     'ravello': ('Ravello Jardín', 'Calle 9 N° 1161, entre 56 y 57, La Plata', ['ravello jardin', 'ravello'], (-34.920105, -57.947214)),
     'hazana': ('Hazaña Bar de Barrio', 'Calle 6 N° 1489, esquina 63, La Plata', ['hazana bar de barrio', 'hazana bar'], (-34.922454, -57.937095)),
+    # Dirección según APreViDe (mseg.gba.gov.ar, 23/12/2026). Sin pin todavía.
+    'estadio_uno_dir': ('Estadio UNO', 'Calle 1 y 55, La Plata',
+                        ['estadio uno', 'estadio jorge luis hirschi', 'uno de estudiantes']),
+    # Songkick y Shazam coinciden (23/12/2026). Sin pin todavía.
+    'estadio_atenas_dir': ('Estadio Atenas', 'Av. 13 N° 1259, La Plata', ['estadio atenas', 'club atenas']),
+    # La Nación, guía de accesos de Los Piojos (13/12/2024). Sin pin todavía.
+    'estadio_unico_dir': ('Estadio Único Diego Maradona', 'Av. 25 y Av. 32, La Plata',
+                          ['estadio unico', 'estadio unico diego maradona', 'estadio diego maradona',
+                           'estadio ciudad de la plata']),
     'hipodromo_lp': ('Hipódromo de La Plata', 'Av. 44 y 115, La Plata', ['hipodromo de la plata', 'hipodromo la plata'], (-34.904136, -57.948054)),
     'catedral': ('Catedral de La Plata', 'Calle 14 N° 950, entre 51 y 53, La Plata',
                  ['catedral de la plata', 'museo eclesiastico catedral'], (-34.9223, -57.955557)),
@@ -747,6 +756,54 @@ def venue_imagen(slug: str) -> str:
     return VENUES_IMAGEN.get(slug, '')
 
 
+# Qué es cada lugar, en una o dos frases: lo que alguien que no lo conoce
+# quiere saber y no sale de nuestra agenda. Solo datos con fuente (al lado);
+# nada de precios, servicios ni líneas de micro, que cambian.
+VENUES_SOBRE = {
+    # es/en.wikipedia.org/wiki/Teatro_Argentino_de_La_Plata
+    'teatro-argentino-de-la-plata': (
+        'Es el gran teatro público de la Provincia en la ciudad, con ópera, ballet y conciertos. '
+        'El edificio original abrió en 1890 y se incendió en 1977; el actual se inauguró en 1999. '
+        'Tiene dos salas: la Alberto Ginastera, la principal, y la Astor Piazzolla, más chica. '
+        'Fijate en tu entrada cuál te toca.'),
+    # normas.gba.gob.ar/documentos/x6v5AS4x.html
+    'teatro-coliseo-podesta': (
+        'Es el teatro municipal de La Plata. Se inauguró el 19 de noviembre de 1886 como Politeama '
+        'Olimpo y tomó el nombre Coliseo Podestá después de la remodelación de 1920.'),
+    # minutouno.com (ago/2017) y nuestras propias fichas (MUMART, Cine Select)
+    'centro-cultural-pasaje-dardo-rocha': (
+        'Es un centro cultural municipal en un edificio que abrió en 1883 como estación de trenes. '
+        'Adentro funcionan también el Cine Select y los museos de arte MACLA y MUMART.'),
+    # argentina.gob.ar/node/376858 y La Nación 13/12/2024
+    'estadio-unico-diego-maradona': (
+        'Es el estadio de la Provincia, también llamado Estadio Ciudad de La Plata: el lugar de los '
+        'recitales más masivos. No es el mismo que el Estadio UNO, que es el de Estudiantes.'),
+    # mseg.gba.gov.ar/areas/aprevide/clubes.html
+    'estadio-uno': (
+        'Es la cancha de Estudiantes de La Plata, Jorge Luis Hirschi. No es el mismo que el Estadio '
+        'Único, que queda en 25 y 32.'),
+}
+
+
+# Salas que cerraron para siempre: su página lo dice, en vez de invitar a
+# volver la semana que viene. slug -> (aviso, fuente).
+VENUES_CERRADAS = {
+    'casa-unclan': (
+        'Casa Unclan cerró el 20 de diciembre de 2026, después de 12 años. En el lugar arranca otro proyecto, Comunidad Unclan.',
+        'https://www.0221.com.ar/la-plata/cierra-el-centro-cultural-casa-unclan-12-anos-actividades-la-plata-n134734'),
+}
+
+
+def venue_sobre(slug: str) -> str:
+    """Descripción con fuente de una sala (o '' si no la tenemos), por slug."""
+    return VENUES_SOBRE.get(slug, '')
+
+
+def venue_cerrada(slug: str):
+    """(aviso, fuente) si la sala cerró definitivamente; None si no."""
+    return VENUES_CERRADAS.get(slug)
+
+
 def venue_web(slug: str) -> str:
     """Web oficial de una sala (o '' si no la tenemos), por slug."""
     return VENUES_WEB.get(slug, '')
@@ -777,10 +834,12 @@ def venue_canonico(lugar: str):
     if vm:
         _clave, nombre = vm
         # Un masivo puede estar tambien en VENUES_DIRECCIONES (Teatro
-        # Argentino): sus coordenadas confirmadas valen igual para el mapa.
+        # Argentino): su dirección y sus coordenadas confirmadas valen igual.
+        # Hasta dic/2026 la dirección se devolvía vacía y las páginas más
+        # buscadas (Argentino, Hipódromo) no decían dónde quedaban.
         info = venue_info(lugar)
         return {'slug': venue_slug(nombre), 'nombre': nombre,
-                'direccion': '', 'masivo': True,
+                'direccion': info['direccion'], 'masivo': True,
                 'lat': info['lat'], 'lng': info['lng']}
     info = venue_info(lugar)
     if info['direccion']:

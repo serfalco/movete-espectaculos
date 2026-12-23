@@ -54,3 +54,26 @@ def test_direccion_sin_ciudad_repetida():
     html = ge.render_evento({"titulo": "Obra", "fecha": "2026-12-22 21:00:00", "lugar": "Lugar X",
                              "direccion": "Calle 6 N° 572, La Plata, La Plata", "categoria": "teatro"})
     assert "La Plata, La Plata" not in html
+
+
+def test_carnaval_sin_cronograma_muestra_el_ultimo_como_referencia(monkeypatch):
+    monkeypatch.setattr(ge, "CORSOS", {2026: ge.CORSOS[2026]})
+    html = ge.render_pagina_temporada("carnaval", [], date(2026, 12, 23))
+    assert "noindex" not in html
+    assert "Carnaval 2027 en La Plata: corsos" in html
+    assert "lunes 8 de febrero y el martes 9 de febrero" in html
+    assert "Todavía no tenemos el cronograma de corsos de 2027" in html
+    assert "Así fueron los corsos de 2026 (fechas ya pasadas)" in html
+    assert '"FAQPage"' in html
+
+
+def test_carnaval_con_cronograma_del_anio(monkeypatch):
+    monkeypatch.setattr(ge, "CORSOS", {2026: ge.CORSOS[2026], 2027: {
+        "fuentes": [("Fuente", "https://example.com/")],
+        "festejos": [("Corso Uno", "1 y 2", "Tolosa", [("2027-02-05", "18:00")]),
+                     ("Corso Dos", "3 y 4", "Gorina", [("2027-02-20", "18:00")])]}})
+    html = ge.render_pagina_temporada("carnaval", [], date(2027, 2, 12))
+    # Pasó el feriado pero queda un corso: sigue siendo la página de 2027.
+    assert "Cronograma de corsos 2027" in html and "Corso Dos" in html
+    assert "Corso Uno" not in html and "de 2026" not in html
+    assert ge.rango_temporada("carnaval", date(2027, 2, 21))[0].year == 2028
