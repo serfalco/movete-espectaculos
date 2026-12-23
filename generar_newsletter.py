@@ -45,6 +45,7 @@ from imagenes import nombre_local, URL_BASE as URL_AFICHES
 from venues import venue_canonico, venue_masivo
 
 BASE = "https://movete.info"
+FAVORITOS_GOOGLE = "https://www.google.com/preferences/favorites?q=movete.info"
 API = "https://api.buttondown.com/v1/emails"
 
 
@@ -124,16 +125,16 @@ def _elegir(candidatos: list[dict], n: int) -> list[dict]:
 # HTML con estilos en línea y tablas: es lo único que Gmail, Apple Mail y
 # Outlook respetan. Antes iba en markdown y Buttondown pegaba las líneas de
 # cada rubro en un solo párrafo ("Vie 30 · A — Sala · Sáb 31 · B — ...").
-# Colores de la marca (style.css): papel, tinta y naranja.
-TINTA = "#0e0d10"
-PAPEL = "#f5f1e8"
-ACENTO = "#ff5128"
-GRIS = "#6b6870"
-LINEA = "#e6e0d3"
+# Pensado para leer en el celular (pedido de Tres, 23/12/2026): una carta corta
+# con letra chica y amigable. Sin carteles: nada de bloques oscuros, botones
+# ni mayúsculas; los links son texto.
+TINTA = "#1a1611"
+FONDO = "#fbf7ea"
+ACENTO = "#b23529"
+GRIS = "#6b654c"
+LINEA = "#e9e2cb"
+SUAVE = "#f1ead2"
 SANS = "-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif"
-SERIF = "Georgia,'Times New Roman',serif"
-COLOR_RUBRO = {"🎭 Teatro": "#7b5ea7", "🎵 Música": "#2e86ab",
-               "😂 Stand up": "#ff5128", "💃 Danza e infantil": "#44bba4"}
 # El mail se abre en Buttondown tal cual: sin esta marca lo pasa por markdown.
 MODO_HTML = "<!-- buttondown-editor-mode: plaintext -->"
 
@@ -169,18 +170,6 @@ EMOJI_CAT = {"teatro": "🎭", "impro": "🎭", "musica": "🎵", "stand-up": "�
              "humor": "😂", "danza": "💃", "infantil": "🧸"}
 
 
-def _banner_generico(ev: dict, url: str) -> str:
-    """Portada del destacado cuando no hay afiche: HTML puro, no pesa nada."""
-    emoji = EMOJI_CAT.get(ev.get("categoria") or "", "✨")
-    return (f'<a href="{_e(url)}" style="text-decoration:none">'
-            f'<div style="background:{TINTA};border-radius:10px 10px 0 0;'
-            f'padding:18px 14px;text-align:center">'
-            f'<div style="font-size:32px;line-height:1">{emoji}</div>'
-            f'<div style="font-family:{SERIF};font-size:15px;font-weight:700;'
-            f'color:{PAPEL};margin-top:8px">MoVeTe<span style="color:{ACENTO}">.</span>'
-            f'</div></div></a>')
-
-
 def _cuando(ev: dict) -> str:
     f = dia_de_salida(ev["fecha"])
     h = _hora(ev)
@@ -190,70 +179,43 @@ def _cuando(ev: dict) -> str:
     return f"{txt} · {h} h" if h else txt
 
 
-def _boton(texto: str, url: str, color: str = ACENTO) -> str:
-    return (f'<a href="{_e(url)}" style="display:inline-block;background:{color};'
-            f'color:#ffffff;font-family:{SANS};font-size:11px;font-weight:700;'
-            f'text-decoration:none;padding:6px 9px;border-radius:999px;white-space:nowrap;'
-            f'margin:4px 2px 0">{_e(texto)}</a>')
+def _enlace(texto: str, url: str) -> str:
+    return (f'<a href="{_e(url)}" style="color:{ACENTO};text-decoration:underline">'
+            f'{_e(texto)}</a>')
 
 
-def _fila_evento(ev: dict, color: str) -> str:
+def _miniatura(ev: dict, url: str, lado: int) -> str:
+    """Afiche chico o, si no hay, un cuadradito claro con el emoji del rubro:
+    así todos los títulos quedan alineados."""
     img = _imagen(ev)
+    if img:
+        return (f'<a href="{_e(url)}"><img src="{_e(img)}" width="{lado}" alt="" '
+                f'style="display:block;width:{lado}px;height:auto;border-radius:8px;border:0"></a>')
+    emoji = EMOJI_CAT.get(ev.get("categoria") or "", "✨")
+    return (f'<div style="width:{lado}px;height:{lado}px;line-height:{lado}px;background:{SUAVE};'
+            f'border-radius:8px;text-align:center;font-size:18px">{emoji}</div>')
+
+
+def _fila_evento(ev: dict, lado: int = 44) -> str:
     url = _link(ev)
-    miniatura = (
-        f'<td width="44" valign="top" style="padding:8px 8px 8px 0">'
-        f'<a href="{_e(url)}"><img src="{_e(img)}" width="44" alt="" '
-        f'style="display:block;width:44px;border-radius:6px;border:0"></a></td>'
-        if img else
-        f'<td width="5" valign="top" style="padding:8px 8px 8px 0">'
-        f'<div style="width:5px;height:36px;background:{color};border-radius:3px"></div></td>'
-    )
     return (
-        f'<tr>{miniatura}'
-        f'<td valign="top" style="padding:8px 0;border-bottom:1px solid {LINEA}">'
-        f'<div style="font-family:{SANS};font-size:10px;font-weight:700;'
-        f'letter-spacing:.04em;text-transform:uppercase;color:{color}">{_e(_cuando(ev))}</div>'
-        f'<a href="{_e(url)}" style="display:block;font-family:{SANS};font-size:13px;'
-        f'font-weight:700;line-height:1.25;word-break:break-word;color:{TINTA};text-decoration:none;'
-        f'margin:3px 0 2px">{_e(_sin_gritos(evento_titulo(ev)))}</a>'
-        f'<div style="font-family:{SANS};font-size:11px;line-height:1.35;color:{GRIS}">'
-        f'📍 {_e(evento_lugar(ev))}</div></td></tr>'
+        f'<tr><td width="{lado}" valign="top" style="padding:7px 10px 7px 0">'
+        f'{_miniatura(ev, url, lado)}</td>'
+        f'<td valign="top" style="padding:7px 0;font-family:{SANS};font-size:12px;'
+        f'line-height:1.4;color:{GRIS}">'
+        f'<a href="{_e(url)}" style="font-size:13px;font-weight:600;word-break:break-word;'
+        f'color:{TINTA};text-decoration:none">{_e(_sin_gritos(evento_titulo(ev)))}</a>'
+        f'<br>{_e(_cuando(ev))} · {_e(evento_lugar(ev))}</td></tr>'
     )
 
 
-def _bloque_rubro(titulo: str, eventos: list[dict]) -> str:
-    color = COLOR_RUBRO.get(titulo, ACENTO)
-    filas = "".join(_fila_evento(e, color) for e in eventos)
+def _bloque(titulo: str, filas: str) -> str:
     return (
-        f'<tr><td style="padding:14px 12px 2px">'
-        f'<div style="font-family:{SANS};font-size:12px;font-weight:800;color:{TINTA};'
-        f'padding-bottom:5px;border-bottom:2px solid {color}">{_e(titulo)}</div>'
+        f'<tr><td style="padding:14px 16px 0">'
+        f'<div style="font-family:{SANS};font-size:13px;font-weight:600;color:{ACENTO};'
+        f'padding-bottom:3px">{_e(titulo)}</div>'
         f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" '
         f'border="0">{filas}</table></td></tr>'
-    )
-
-
-def _bloque_destacado(ev: dict) -> str:
-    img = _imagen(ev)
-    url = _link(ev)
-    foto = (f'<a href="{_e(url)}"><img src="{_e(img)}" width="520" alt="" '
-            f'style="display:block;width:100%;max-width:520px;height:auto;'
-            f'border-radius:10px 10px 0 0;border:0"></a>' if img
-            else _banner_generico(ev, url))
-    return (
-        f'<tr><td style="padding:12px 12px 0">'
-        f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" '
-        f'style="background:#ffffff;border-radius:10px;border:1px solid {LINEA}">'
-        f'<tr><td>{foto}</td></tr><tr><td style="padding:10px 12px 12px">'
-        f'<div style="font-family:{SANS};font-size:10px;font-weight:800;letter-spacing:.08em;'
-        f'color:{ACENTO}">⭐ NO TE LO PIERDAS</div>'
-        f'<a href="{_e(url)}" style="display:block;font-family:{SERIF};font-size:16px;'
-        f'font-weight:700;line-height:1.25;word-break:break-word;color:{TINTA};text-decoration:none;margin:4px 0 3px">'
-        f'{_e(_sin_gritos(evento_titulo(ev)))}</a>'
-        f'<div style="font-family:{SANS};font-size:11px;color:{GRIS}">'
-        f'{_e(_cuando(ev))} · {_e(evento_lugar(ev))}</div>'
-        f'<div style="padding-top:8px">{_boton("Ver detalles", url)}</div>'
-        f'</td></tr></table></td></tr>'
     )
 
 
@@ -290,50 +252,45 @@ def armar_email(eventos: list[dict], jueves: date) -> tuple[str, str]:
 
     subject = f"MoVeTe · Qué hacer en La Plata · semana {rango}"
 
+    # Plantilla "naked": Buttondown no agrega el asunto gigante ni su propia
+    # cabecera, así que el saludo con la semana va acá, una sola vez.
     filas = [
-        f'<tr><td style="background:{TINTA};padding:12px 12px;border-radius:10px 10px 0 0">'
-        f'<div style="font-family:{SERIF};font-size:17px;font-weight:700;color:{PAPEL}">'
-        f'MoVeTe<span style="color:{ACENTO}">.</span></div>'
-        # Plantilla "naked": Buttondown no agrega el asunto gigante ni su propia
-        # cabecera, así que la semana va acá, una sola vez y chica.
-        f'<div style="font-family:{SANS};font-size:10px;font-weight:700;letter-spacing:.06em;'
-        f'text-transform:uppercase;color:#cfc9bd;margin-top:2px">'
-        f'Qué hacer en La Plata · <span style="white-space:nowrap">{_e(rango)}</span></div></td></tr>'
+        f'<tr><td style="padding:14px 16px 0;font-family:{SANS};font-size:13px;'
+        f'line-height:1.5;color:{TINTA}"><b>MoVeTe</b><br>'
+        f'¡Hola! Te dejamos algunas ideas para salir en La Plata esta semana '
+        f'(<span style="white-space:nowrap">{_e(rango)}</span>).</td></tr>'
     ]
     if destacado:
-        filas.append(_bloque_destacado(destacado))
+        filas.append(_bloque("⭐ Para no perderse", _fila_evento(destacado, 64)))
 
     for cats, titulo, n in RUBROS:
         elegidos = _elegir([e for e in semana if e.get("categoria") in cats], n)
         if elegidos:
-            filas.append(_bloque_rubro(titulo, elegidos))
+            filas.append(_bloque(titulo, "".join(_fila_evento(e) for e in elegidos)))
 
     filas.append(
-        f'<tr><td align="center" style="padding:16px 8px 6px">'
-        f'<div style="font-family:{SANS};font-size:11px;color:{GRIS};padding-bottom:4px">'
-        f'Toda la cartelera, día por día:</div>'
-        + _boton("🎤 En vivo", f"{BASE}/en-vivo/", TINTA)
-        + _boton("🎬 Cine", f"{BASE}/cine/", TINTA)
-        + _boton("🏟️ Grandes shows", f"{BASE}/en-vivo/lo-que-se-viene/", TINTA)
-        + '</td></tr>'
+        f'<tr><td style="padding:16px 16px 0"><div style="border-top:1px solid {LINEA};'
+        f'padding-top:12px;font-family:{SANS};font-size:12px;line-height:1.7;color:{GRIS}">'
+        f'Hay mucho más en la web: '
+        + _enlace("todo lo que hay en vivo", f"{BASE}/en-vivo/") + ", "
+        + _enlace("el cine", f"{BASE}/cine/") + " y "
+        + _enlace("los grandes shows que vienen", f"{BASE}/en-vivo/lo-que-se-viene/")
+        + '.<br>Si te gusta MoVeTe, podés '
+        + _enlace("agregarnos a tus favoritos de Google", FAVORITOS_GOOGLE)
+        + '.<br>¡Que la pases lindo!</div></td></tr>'
     )
     filas.append(
-        f'<tr><td align="center" style="padding:10px 12px 8px;font-family:{SERIF};'
-        f'font-size:11px;font-style:italic;color:{GRIS}">Porque la cultura es encontrarnos. · '
-        f'<a href="{BASE}" style="color:{ACENTO};text-decoration:none">movete.info</a></td></tr>'
-    )
-    filas.append(
-        f'<tr><td align="center" style="padding:0 12px 18px;font-family:{SANS};font-size:10px;'
-        f'color:{GRIS}">¿No querés recibir más? '
+        f'<tr><td style="padding:12px 16px 18px;font-family:{SANS};font-size:11px;'
+        f'color:{GRIS}">Te escribimos los jueves. ¿No querés recibir más? '
         f'<a href="{{{{ unsubscribe_url }}}}" style="color:{GRIS}">Darte de baja</a></td></tr>'
     )
 
     cuerpo = (
         f'{MODO_HTML}\n'
         f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" '
-        f'style="background:{PAPEL}"><tr><td align="center" style="padding:4px 2px">'
+        f'style="background:{FONDO}"><tr><td align="center" style="padding:0">'
         f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" '
-        f'style="max-width:480px;background:{PAPEL}">'
+        f'style="max-width:480px;background:{FONDO}">'
         + "".join(filas) +
         '</table></td></tr></table>'
     )

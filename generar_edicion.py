@@ -1362,7 +1362,7 @@ def _pagina_categoria_vacia(categoria: str, jueves: date) -> str:
     </section>
     <p class="empty">Esta semana no hay {esc(label.lower())} en cartelera. Volvé a mirar la semana que viene, o descubrí el resto de la movida.</p>
     <p><a class="button small" href="/en-vivo/">Ver toda la cartelera</a></p>
-  </main>
+{INVITACION}  </main>
 </body>
 </html>
 """
@@ -3614,6 +3614,22 @@ def main() -> None:
     print(json.dumps(info, ensure_ascii=False, indent=2))
 
 
+# Invitación al newsletter: una línea chica, sin cartel (pedido de Tres,
+# 23/12/2026). Los estilos (.nl-linea) están en movete.css de movete-info. El
+# mismo bloque va en la portada, En Vivo, cine y mapa: cambiarlo en todos.
+INVITACION = """    <aside class="nl-linea" aria-label="Newsletter">
+      <form action="https://buttondown.com/api/emails/embed-subscribe/MoVeTe" method="post" target="_blank">
+        <label for="nl-email">¿Te contamos por mail qué hay para hacer cada semana?</label>
+        <span class="nl-campo">
+          <input id="nl-email" type="email" name="email" required placeholder="tu@mail.com" autocomplete="email">
+          <button type="submit">Sumarme</button>
+        </span>
+        <input type="hidden" name="embed" value="1">
+      </form>
+      <p>Te llega uno para confirmar y después uno solo por semana, los jueves. También podés <a href="https://www.google.com/preferences/favorites?q=movete.info" target="_blank" rel="noopener" data-favoritos>agregarnos a tus favoritos de Google</a>.</p>
+    </aside>
+"""
+
 PLANTILLA = """<!doctype html>
 <html lang="es-AR">
 <head>
@@ -3699,7 +3715,7 @@ PLANTILLA = """<!doctype html>
       <a href="/cine/">Ver cartelera de cine →</a>
     </section>
 
-    <p class="site-notice">La info puede cambiar. Confirmá horarios y disponibilidad con cada sala o espacio; reservá o sacá entradas según corresponda.</p>
+<!--INVITACION-->    <p class="site-notice">La info puede cambiar. Confirmá horarios y disponibilidad con cada sala o espacio; reservá o sacá entradas según corresponda.</p>
   </main>
 
   <footer class="site-footer">
@@ -3719,7 +3735,7 @@ PLANTILLA = """<!doctype html>
   <script src="/assets/js/movete-acciones.js" defer></script>
 </body>
 </html>
-"""
+""".replace("<!--INVITACION-->", INVITACION)
 
 
 PLANTILLA_VENUE = """<!doctype html>
@@ -3745,12 +3761,6 @@ PLANTILLA_VENUE = """<!doctype html>
   <meta name="theme-color" content="#ece3c6" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#1a1611" media="(prefers-color-scheme: dark)">
   <link rel="stylesheet" href="/assets/css/movete.css">
-  <style>
-    .nl-form {{ display: flex; gap: 10px; flex-wrap: wrap; margin-top: 6px; }}
-    .nl-form input[type="email"] {{ flex: 1 1 200px; min-width: 0; font: inherit; font-size: 1rem; padding: 11px 14px; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--paper); color: var(--ink); }}
-    .nl-form button {{ cursor: pointer; }}
-    .nl-nota {{ margin: 10px 0 0; font-size: .88rem; color: var(--muted); }}
-  </style>
 </head>
 <body id="top">
   <header class="site-header">
@@ -3775,22 +3785,7 @@ PLANTILLA_VENUE = """<!doctype html>
       {bloque_eventos}
     </section>
 
-    <section class="section">
-      <article class="card">
-        <p class="tag">No te lo pierdas</p>
-        <h2>¿Qué hay esta semana en La Plata?</h2>
-        <p>Dejanos tu mail y todos los jueves te llega la cartelera: teatro, música, stand up y cine. Sin spam.</p>
-        <form class="nl-form" action="https://buttondown.com/api/emails/embed-subscribe/MoVeTe" method="post" target="_blank">
-          <label for="nl-email" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Tu mail</label>
-          <input id="nl-email" type="email" name="email" required placeholder="tu@mail.com" autocomplete="email">
-          <input type="hidden" name="embed" value="1">
-          <button class="button small" type="submit">Avisame</button>
-        </form>
-        <p class="nl-nota">Te llega un mail para confirmar. Un envío por semana.</p>
-      </article>
-    </section>
-
-    <p class="site-notice">La info puede cambiar. Confirmá horarios y disponibilidad con la sala.</p>
+<!--INVITACION-->    <p class="site-notice">La info puede cambiar. Confirmá horarios y disponibilidad con la sala.</p>
     <p style="margin-top:24px"><a href="/en-vivo/">← Volver a la cartelera de En Vivo</a></p>
   </main>
 
@@ -3809,7 +3804,7 @@ PLANTILLA_VENUE = """<!doctype html>
   <script src="/assets/js/movete-acciones.js" defer></script>
 </body>
 </html>
-"""
+""".replace("<!--INVITACION-->", INVITACION)
 
 
 if __name__ == "__main__":
