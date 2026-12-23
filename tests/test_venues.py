@@ -261,3 +261,10 @@ def test_sala_sobre_cerca_y_cerrada():
     cerrada = ge.render_pagina_venue(salas[2], [], hoy, [], salas)
     assert "cerró el 20 de diciembre de 2026" in cerrada
     assert "semana que viene" not in cerrada and "FAQPage" not in cerrada
+
+
+def test_descripciones_corresponden_a_salas_del_catalogo():
+    from venues import VENUES_SOBRE, VENUES_CERRADAS, VENUES_DIRECCIONES, VENUES_MASIVOS
+    slugs = {(venue_canonico(n) or {}).get("slug")
+             for n, *_ in list(VENUES_MASIVOS.values()) + list(VENUES_DIRECCIONES.values())}
+    assert set(VENUES_SOBRE) | set(VENUES_CERRADAS) <= slugs

@@ -782,6 +782,54 @@ VENUES_SOBRE = {
     'estadio-uno': (
         'Es la cancha de Estudiantes de La Plata, Jorge Luis Hirschi. No es el mismo que el Estadio '
         'Único, que queda en 25 y 32.'),
+    # operalp.com.ar/historia
+    'teatro-opera-la-plata': (
+        'Es una sala para unas 800 personas. Abrió en 1952 como Cine Teatro Ópera, fue escenario del '
+        'rock platense desde fines de los 60 y funcionó solo como cine entre 1993 y 2000. Hoy se dedica '
+        'sobre todo a recitales.'),
+    # eldia.com 27/3/2018
+    'teatro-metro': (
+        'Es un teatro privado para unas 800 personas, inaugurado en abril de 2018 frente al '
+        'Polideportivo de Gimnasia.'),
+    # 0221.com.ar n92792 (junio de 2024)
+    'casa-suiza': (
+        'Es la sede de la Sociedad Suiza de Socorros Mutuos Helvetia, fundada en 1886, en una casa de '
+        'los primeros años de la ciudad. Tiene un salón con recitales y servicio de comida.'),
+    # teatrina.com/salas/teatro-rene-favaloro; es.wikipedia.org/wiki/Anfiteatro_René_Favaloro
+    'teatro-rene-favaloro': (
+        'Es una sala de música y teatro abierta en diciembre de 2020 y vinculada a una cooperativa de '
+        'trabajo cultural. No es el Anfiteatro René Favaloro, que está al aire libre en el Paseo del '
+        'Bosque, frente a la cancha de Gimnasia.'),
+    # indiehoy.com/lugares/ciudad-de-gatos
+    'ciudad-de-gatos': (
+        'Es un espacio cultural independiente, de formato íntimo, con recitales, fiestas y ferias. '
+        'Suenan sobre todo bandas nuevas de rock alternativo, indie y psicodelia.'),
+    # indiehoy.com/lugares/centro-cultural-islas-malvinas
+    'centro-cultural-islas-malvinas': (
+        'Es un centro cultural municipal inaugurado en 1998 en el antiguo Casino de Oficiales del '
+        'Regimiento 7 de Infantería, un edificio de 1917. Tiene salas de exposiciones y auditorio, '
+        'dentro de la plaza.'),
+    # recursosculturales.com/barrio-meridiano-v-archivo-memoria
+    'meridiano-v': (
+        'Es el barrio que creció alrededor de la estación del Ferrocarril Provincial, que funcionó entre '
+        '1910 y 1977. Los vecinos recuperaron el edificio, donde hoy está el Centro Cultural Estación '
+        'Provincial.'),
+    # argentina.gob.ar/node/413936
+    'republica-de-los-ninos': (
+        'Es un parque temático inaugurado en 1951, con edificios a escala de chicos de diez años, lago y '
+        'plazas. Es Monumento Histórico Nacional.'),
+    # agro.unlp.edu.ar/node/2922
+    'centro-de-arte-unlp': (
+        'Es el centro de arte de la Universidad Nacional de La Plata, en el Edificio Karakachoff. Tiene '
+        'salas de exposición, un auditorio chico, un microcine y un espacio para espectáculos.'),
+    # en.wikipedia.org/wiki/Cathedral_of_La_Plata
+    'catedral-de-la-plata': (
+        'Es una catedral neogótica de ladrillo a la vista. La piedra fundamental es de 1884 y las torres, '
+        'de 112 metros, se terminaron recién en 1999.'),
+    # en.wikipedia.org/wiki/La_Plata_Museum
+    'museo-de-ciencias-naturales-de-la-plata': (
+        'Es el museo de ciencias naturales de la Universidad, inaugurado en 1888 y armado a partir de las '
+        'colecciones de Francisco Moreno. Se ven fósiles, animales, arqueología y una sala egipcia.'),
 }
 
 

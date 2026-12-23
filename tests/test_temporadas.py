@@ -77,3 +77,28 @@ def test_carnaval_con_cronograma_del_anio(monkeypatch):
     assert "Cronograma de corsos 2027" in html and "Corso Dos" in html
     assert "Corso Uno" not in html and "de 2026" not in html
     assert ge.rango_temporada("carnaval", date(2027, 2, 21))[0].year == 2028
+
+
+def test_semana_santa_2027_pega_con_el_24_de_marzo():
+    assert ge.rango_temporada("semana-santa", date(2026, 12, 23)) == (date(2027, 3, 24), date(2027, 3, 28))
+    assert ge._inicio_semana_santa(2026) == date(2026, 4, 2)
+
+
+def test_semana_santa_sin_horarios_del_anio(monkeypatch):
+    monkeypatch.setattr(ge, "CELEBRACIONES", {2026: ge.CELEBRACIONES[2026]})
+    html = ge.render_pagina_temporada("semana-santa", [], date(2026, 12, 23))
+    assert "noindex" not in html
+    assert "Viernes Santo es el 26 de marzo (feriado)" in html
+    assert "miércoles 24 de marzo es feriado por el Día de la Memoria" in html
+    assert "Todavía no tenemos los horarios de 2027" in html
+    assert "Así fue en la Catedral en 2026 (fechas ya pasadas)" in html
+    assert "/en-vivo/carnaval/" in html
+
+
+def test_semana_santa_con_horarios_del_anio(monkeypatch):
+    monkeypatch.setattr(ge, "CELEBRACIONES", {2027: {
+        "fuentes": [("F", "https://example.com/")],
+        "items": [("2027-03-25", "Jueves Santo", "misa"), ("2027-03-26", "Viernes Santo", "Vía Crucis")]}})
+    html = ge.render_pagina_temporada("semana-santa", [], date(2027, 3, 26))
+    assert "Celebraciones en la Catedral, 2027" in html and "ya pasadas" not in html
+    assert "<strong>Jueves Santo</strong>" not in html and "<strong>Viernes Santo</strong>" in html

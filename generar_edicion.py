@@ -38,6 +38,7 @@ from edicion import (
 )
 from imagenes import localizar_imagenes
 from carnaval import CORSOS
+from semana_santa import CELEBRACIONES
 from venues import (venue_sobre, venue_cerrada, venue_info, venue_masivo, venue_canonico, venue_slug, venue_instagram, venue_web, venue_imagen,
                     VENUES_MASIVOS, VENUES_DIRECCIONES, _normalizar)
 
@@ -2855,6 +2856,12 @@ def _pascua(anio: int) -> date:
     return date(anio, mes, dia)
 
 
+def _inicio_semana_santa(anio: int) -> date:
+    jueves = _pascua(anio) - timedelta(days=3)
+    memoria = date(anio, 3, 24)
+    return memoria if memoria == jueves - timedelta(days=1) else jueves
+
+
 TEMPORADAS = {
     "verano": {
         "rango": lambda y: (date(y, 12, 20), date(y + 1, 2, 28)),
@@ -2878,6 +2885,15 @@ TEMPORADAS = {
         "h1": "Carnaval en La Plata",
         "intro": "Cuándo es, dónde se hacen los corsos de los barrios y qué shows hay el fin de semana largo.",
         "desc": "Carnaval {fin} en La Plata: fechas del feriado, corsos y murgas por barrio, y shows y salidas para el fin de semana largo.",
+    },
+    "semana-santa": {
+        # De Jueves Santo a Pascua; arranca antes si el feriado del 24 de marzo
+        # cae pegado (2027: miércoles 24, jueves 25 y viernes 26).
+        "rango": lambda y: (_inicio_semana_santa(y), _pascua(y)),
+        "title": "Semana Santa {fin} en La Plata: feriados y qué hacer · MoVeTe",
+        "h1": "Semana Santa en La Plata",
+        "intro": "Qué días son feriado, qué shows y salidas hay, y las celebraciones en la Catedral.",
+        "desc": "Semana Santa {fin} en La Plata: feriados, shows y salidas de cada día, y el Vía Crucis y las misas en la Catedral.",
     },
     "vacaciones-de-invierno": {
         "rango": lambda y: (date(y, 7, 11), date(y, 8, 2)),
@@ -3039,6 +3055,56 @@ def enlace_fiestas(eventos_obra: list[dict]) -> str:
             'Ver todas las cenas y fiestas de Navidad y Año Nuevo en La Plata →</a></p>')
 
 
+def bloque_semana_santa(hoy: date) -> tuple[str, str, str]:
+    """Feriados y celebraciones de /en-vivo/semana-santa/, con el mismo
+    criterio y la misma forma que bloque_carnaval."""
+    ini, pascua = rango_temporada("semana-santa", hoy)
+    y = pascua.year
+    dia = lambda d: f"{d.day} de {MESES[d.month]}"
+    jueves, viernes = pascua - timedelta(days=3), pascua - timedelta(days=2)
+    cuando = (f"En {y}, el Jueves Santo es el {dia(jueves)} (día no laborable), el Viernes Santo es el "
+              f"{dia(viernes)} (feriado) y el Domingo de Pascua es el {dia(pascua)}.")
+    if ini < jueves:
+        cuando += (f" Además, el {_DIAS_SEMANA[ini.weekday()]} {dia(ini)} es feriado por el Día de la Memoria: "
+                   "quedan pegados.")
+    publicado = y in CELEBRACIONES
+    ref = y if publicado else max((a for a in CELEBRACIONES if a < y), default=None)
+    if publicado:
+        misa = f"Abajo están los horarios de la Catedral para la Semana Santa de {y}."
+    else:
+        misa = (f"Todavía no tenemos los horarios de {y}. Los sumamos acá cuando se publiquen."
+                + (f" En {ref}, el Vía Crucis por la Paz fue el Viernes Santo a las 19 h, desde la Basílica "
+                   "San Ponciano (5 y 48) hasta la Catedral." if ref == 2026 else ""))
+    pares = [(f"¿Qué días son feriado en Semana Santa {y}?", cuando),
+             (f"¿A qué hora son el Vía Crucis y las misas en la Catedral de La Plata en {y}?", misa)]
+    html_doc = (f'\n      <section class="semana-santa-guia"><h2>Qué días son feriado en {y}</h2><p>{esc(cuando)}</p>'
+                f'<h2>Vía Crucis y misas en la Catedral</h2><p>{esc(misa)}</p>')
+    lista = ""
+    if ref:
+        items = [f"<li><strong>{esc(q)}</strong> ({date.fromisoformat(f).day}/{date.fromisoformat(f).month}): {esc(d)}</li>"
+                 for f, q, d in CELEBRACIONES[ref]["items"] if not publicado or date.fromisoformat(f) >= hoy]
+        if items:
+            titulo = (f"Celebraciones en la Catedral, {ref}" if publicado
+                      else f"Así fue en la Catedral en {ref} (fechas ya pasadas)")
+            fuentes = " · ".join(f'<a href="{esc(u)}" target="_blank" rel="noopener">{esc(n)}</a>'
+                                 for n, u in CELEBRACIONES[ref]["fuentes"])
+            lista = (f'<h2 style="margin-top:28px">{titulo}</h2><ul style="line-height:1.7">{"".join(items)}</ul>'
+                     f'<p>Es una selección. Fuentes: {fuentes}. '
+                     '<a href="/en-vivo/sala/catedral-de-la-plata/">Cómo llegar a la Catedral →</a></p>')
+    if publicado:
+        html_doc, lista = html_doc + lista, ""
+    html_doc += "</section>"
+    data = {"@context": "https://schema.org", "@type": "FAQPage",
+            "mainEntity": [{"@type": "Question", "name": q,
+                            "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in pares]}
+    return html_doc, lista, '<script type="application/ld+json">' + json.dumps(data, ensure_ascii=False) + "</script>"
+
+
+# Temporadas con contenido propio: se indexan aunque falten shows.
+GUIAS = {"carnaval": (bloque_carnaval, "Fechas, corsos y shows"),
+         "semana-santa": (bloque_semana_santa, "Feriados, shows y celebraciones")}
+
+
 def render_pagina_temporada(slug: str, eventos: list[dict], hoy: date) -> str:
     t = TEMPORADAS[slug]
     ini, fin = rango_temporada(slug, hoy)
@@ -3054,14 +3120,17 @@ def render_pagina_temporada(slug: str, eventos: list[dict], hoy: date) -> str:
         if resumen:
             bloques = resumen + bloques
             titulo_agenda = "Cenas, fiestas y agenda día por día"
-    guia, referencia, schema_guia = bloque_carnaval(hoy) if slug == "carnaval" else ("", "", "")
+    guia, referencia, schema_guia = GUIAS[slug][0](hoy) if slug in GUIAS else ("", "", "")
     vacia = ('<p class="empty" id="agenda-vacia"{}>Todavía no hay funciones cargadas para '
              'estas fechas: se suman a medida que las salas las anuncian. '
              '<a href="/en-vivo/">Mirá la cartelera de esta semana →</a></p>')
     cuerpo = (bloques + "\n      " + vacia.format(' hidden style="display:none"') if bloques else vacia.format(""))
     if guia:
         cuerpo = guia + '\n      <h2 style="margin-top:28px">Shows y salidas, día por día</h2>' + cuerpo + referencia
-        titulo_agenda = "Fechas, corsos y shows"
+        titulo_agenda = GUIAS[slug][1]
+    # Enlaces entre temporadas: así Google encuentra las que todavía están lejos.
+    otras = " · ".join(f'<a href="/en-vivo/{s}/">{esc(TEMPORADAS[s]["h1"])}</a>' for s in GUIAS if s != slug)
+    cuerpo += f'<p style="margin-top:28px">Para ir planeando: {otras}</p>'
     cuerpo += _SCRIPT_DIAS_PASADOS + bloque_mas_para_hacer("")
     rango_txt = (f"del {ini.day}/{ini.month} al {fin.day}/{fin.month}/{fin.year}")
     accesos = (f'<p class="home-lead">{esc(t["intro"])}</p>\n      <p class="venue-social">'
@@ -3086,8 +3155,8 @@ def render_pagina_temporada(slug: str, eventos: list[dict], hoy: date) -> str:
         anio=hoy.year,
     )
     # Menos de 3 funciones es una página casi vacía: no se indexa hasta
-    # que la temporada tenga shows anunciados. Carnaval tiene contenido propio
-    # (fechas y corsos), así que se indexa siempre y junta historia.
+    # que la temporada tenga shows anunciados. Las de GUIAS tienen contenido
+    # propio (fechas, corsos, celebraciones), así que se indexan siempre y juntan historia.
     if n < 3 and not guia:
         html_doc = html_doc.replace('<meta charset="utf-8">',
                                     '<meta charset="utf-8">\n  <meta name="robots" content="noindex, follow">', 1)
