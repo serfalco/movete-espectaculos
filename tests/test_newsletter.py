@@ -47,6 +47,17 @@ class EmailTests(unittest.TestCase):
         self.assertIn("https://movete.info/en-vivo/obra/obra-uno/", cuerpo)
         self.assertIn("20:30 h", cuerpo)
 
+    def test_sin_carteles_y_letra_chica(self):
+        # Pedido de Tres (23/12/2026): letra chica, sin bloques ni botones.
+        import re
+        evs = [ev("Obra Uno", "2026-10-03 21:00:00", "Sala X")]
+        _, cuerpo = armar_email(evs, date(2026, 10, 1))
+        self.assertNotIn("text-transform:uppercase", cuerpo)
+        self.assertNotIn("border-radius:999px", cuerpo)
+        self.assertNotIn("background:#1a1611", cuerpo)
+        textos = re.sub(r"<div[^>]*text-align:center[^>]*>", "", cuerpo)  # emoji
+        self.assertLessEqual(max(map(int, re.findall(r"font-size:(\d+)px", textos))), 13)
+
     def test_escapa_html_del_titulo(self):
         evs = [ev("<b>Rock & Roll</b>", "2026-10-03 21:00:00", "Sala X", cat="musica")]
         _, cuerpo = armar_email(evs, date(2026, 10, 1))
