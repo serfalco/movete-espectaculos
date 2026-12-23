@@ -37,7 +37,8 @@ from edicion import (
     texto_trasnoche,
 )
 from imagenes import localizar_imagenes
-from venues import (venue_info, venue_masivo, venue_canonico, venue_slug, venue_instagram, venue_web, venue_imagen,
+from carnaval import CORSOS
+from venues import (venue_sobre, venue_cerrada, venue_info, venue_masivo, venue_canonico, venue_slug, venue_instagram, venue_web, venue_imagen,
                     VENUES_MASIVOS, VENUES_DIRECCIONES, _normalizar)
 
 
@@ -1785,6 +1786,46 @@ def render_otros_shows_sala(anteriores: list[dict] | None) -> str:
             f'<ul class="sala-anteriores" style="line-height:1.7">{items}</ul>')
 
 
+def dias_habituales(fechas: list[str]) -> str:
+    """'viernes y sábados' si la mayoría clara de las fechas cae ahí; si no, ''.
+
+    Pide al menos 8 fechas y que uno o dos días junten el 60 %: con menos no
+    es una costumbre de la sala, es casualidad."""
+    fechas = sorted(set(fechas))
+    if len(fechas) < 8:
+        return ""
+    cuenta = Counter(date.fromisoformat(f).weekday() for f in fechas)
+    plural = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábados", "domingos"]
+    for k in (1, 2):
+        tope = cuenta.most_common(k)
+        if sum(c for _, c in tope) >= 0.6 * len(fechas):
+            return " y ".join(plural[d] for d in sorted(d for d, _ in tope))
+    return ""
+
+
+def render_salas_cerca(venue: dict, salas: list[dict] | None, maximo: int = 5) -> str:
+    """Otras salas a menos de 10 cuadras (1 km en línea recta), de la más cercana a la más lejana."""
+    if not salas or venue.get("lat") is None:
+        return ""
+    yo = (venue["lat"], venue["lng"])
+    cerca = sorted((round(_distancia_m(yo, (s["lat"], s["lng"]))), s["nombre"], s["slug"])
+                   for s in salas if s.get("lat") is not None and s["slug"] != venue["slug"]
+                   and not venue_cerrada(s["slug"]))
+    items = []
+    for m, nombre, slug in cerca:
+        if m > 1000 or len(items) == maximo:
+            break
+        n = round(m / 100)
+        dist = "a menos de una cuadra" if n < 1 else f"a {n} cuadra{'s' if n > 1 else ''}"
+        items.append(f'<li><a href="/en-vivo/sala/{esc(slug)}/">{esc(nombre)}</a> · {dist}</li>')
+    if not items:
+        return ""
+    return (f'<h2 style="margin-top:28px">Otras salas cerca de {esc(venue["nombre"])}</h2>'
+            f'<ul class="salas-cerca" style="line-height:1.8">{"".join(items)}</ul>'
+            '<p class="nl-nota">Distancias aproximadas, en línea recta. '
+            '<a href="/mapa/">Ver el mapa →</a></p>')
+
+
 def texto_sala(nombre: str, direccion: str, eventos_sala: list[dict],
                anteriores: list[dict] | None) -> tuple[str, str]:
     """Párrafo fijo de la sala, armado solo con lo que ya registramos.
@@ -1810,6 +1851,9 @@ def texto_sala(nombre: str, direccion: str, eventos_sala: list[dict],
     if orden:
         rubros = " y ".join(cat_label(c).lower() for c in orden)
         texto += f", sobre todo de {rubros}"
+    dias = dias_habituales(fechas)
+    if dias:
+        texto += f". La mayoría fueron {dias}"
     texto += ". Acá abajo están las próximas funciones y los shows que ya pasaron."
     return f'<p class="lead sala-texto">{esc(texto)}</p>', (orden[0] if orden else "")
 
@@ -1873,7 +1917,8 @@ def preguntas_sala(nombre: str, direccion: str, eventos_sala: list[dict],
 
 
 def render_pagina_venue(venue: dict, eventos_sala: list[dict], jueves: date,
-                        anteriores: list[dict] | None = None) -> str:
+                        anteriores: list[dict] | None = None,
+                        salas: list[dict] | None = None) -> str:
     """Pagina evergreen de una sala: /en-vivo/sala/<slug>/."""
     nombre = venue["nombre"]
     slug = venue["slug"]
@@ -1883,6 +1928,16 @@ def render_pagina_venue(venue: dict, eventos_sala: list[dict], jueves: date,
 
     page_title, page_description = titulo_y_descripcion_venue(nombre, direccion, eventos_sala)
     parrafo_sala, rubro_sala = texto_sala(nombre, direccion, eventos_sala, anteriores)
+    sobre = venue_sobre(slug)
+    if sobre:
+        parrafo_sala += f'<p class="sala-sobre">{esc(sobre)}</p>'
+    cerrada = venue_cerrada(slug) if not eventos_sala else None
+    if cerrada:
+        parrafo_sala = (f'<p class="lead sala-texto"><strong>{esc(cerrada[0])}</strong> Quedaba en {esc(direccion)}. '
+                        f'Acá quedan los shows que pasaron por ahí. <a href="{esc(cerrada[1])}" target="_blank" '
+                        'rel="noopener">Fuente →</a></p>')
+        page_description = recortar_desc(f"{cerrada[0]} Shows que pasaron por ahí y otras salas cerca.")
+        page_title = f"{nombre} La Plata: cerró · MoVeTe"
     eyebrow = "Espacio en La Plata" if venue.get("masivo") else "Sala en La Plata"
 
     bloque_mapa = ""
@@ -1918,7 +1973,8 @@ def render_pagina_venue(venue: dict, eventos_sala: list[dict], jueves: date,
         titulo_agenda = (f"Próximos recitales y shows ({n})" if musica
                          else f"Próximas funciones ({n})")
     else:
-        bloque_eventos = ('<p class="empty">Por ahora no hay funciones cargadas en '
+        bloque_eventos = ('<p class="empty">Esta sala ya no tiene funciones.</p>' if cerrada else
+                          '<p class="empty">Por ahora no hay funciones cargadas en '
                           'esta sala. Volvé a mirar la semana que viene.</p>')
         titulo_agenda = "Agenda"
 
@@ -1936,6 +1992,8 @@ def render_pagina_venue(venue: dict, eventos_sala: list[dict], jueves: date,
     schema += schema_migas(MIGAS_BASE + [(nombre, page_url)])
     faq_html, faq_schema = preguntas_sala(nombre, direccion, eventos_sala, rubro_sala,
                                           web, bool(venue.get("masivo")))
+    if cerrada:
+        faq_html = faq_schema = ""
     schema += faq_schema
 
     return PLANTILLA_VENUE.format(
@@ -1949,6 +2007,7 @@ def render_pagina_venue(venue: dict, eventos_sala: list[dict], jueves: date,
         bloque_mapa=parrafo_sala + bloque_mapa,
         titulo_agenda=esc(titulo_agenda),
         bloque_eventos=(bloque_eventos + render_otros_shows_sala(anteriores)
+                        + render_salas_cerca(venue, salas)
                         + faq_html + bloque_widget_sala(venue.get("slug", ""), eventos_sala)
                         + bloque_mas_para_hacer(rubro_sala)),
         anio=jueves.year,
@@ -2271,13 +2330,13 @@ def bloque_mas_para_hacer(cat: str) -> str:
     enlaces = []
     if cat in _CAT_ENLACE:
         enlaces.append((f"/en-vivo/{cat}/", _CAT_ENLACE[cat]))
-    # La temporada en curso o la que arranca en menos de un mes (verano,
+    # La temporada en curso o la que arranca en menos de 50 días (verano,
     # Carnaval...) se enlaza desde todas las fichas: es lo que la hace
     # encontrable y le pasa autoridad justo cuando la gente la busca.
     hoy = hoy_argentina()
     for slug, t in TEMPORADAS.items():
         ini, _ = rango_temporada(slug, hoy)
-        if (ini - hoy).days <= 30:
+        if (ini - hoy).days <= 50:
             enlaces.append((f"/en-vivo/{slug}/", t["h1"]))
     enlaces += [
         ("/en-vivo/hoy/", "Qué hacer hoy en La Plata"),
@@ -2815,10 +2874,10 @@ TEMPORADAS = {
     },
     "carnaval": {
         "rango": lambda y: (_pascua(y) - timedelta(days=50), _pascua(y) - timedelta(days=47)),
-        "title": "Carnaval en La Plata · Qué hacer el fin de semana largo · MoVeTe",
-        "h1": "Qué hacer en Carnaval en La Plata",
-        "intro": "Shows, recitales y salidas para el fin de semana largo de Carnaval en La Plata.",
-        "desc": "Qué hacer en Carnaval en La Plata: {n} funciones para el fin de semana largo. Teatro, música, infantiles y más, con horarios y entradas.",
+        "title": "Carnaval {fin} en La Plata: corsos, fechas y qué hacer · MoVeTe",
+        "h1": "Carnaval en La Plata",
+        "intro": "Cuándo es, dónde se hacen los corsos de los barrios y qué shows hay el fin de semana largo.",
+        "desc": "Carnaval {fin} en La Plata: fechas del feriado, corsos y murgas por barrio, y shows y salidas para el fin de semana largo.",
     },
     "vacaciones-de-invierno": {
         "rango": lambda y: (date(y, 7, 11), date(y, 8, 2)),
@@ -2844,9 +2903,74 @@ def rango_temporada(slug: str, hoy: date) -> tuple[date, date]:
     rango = TEMPORADAS[slug]["rango"]
     for y in (hoy.year - 1, hoy.year, hoy.year + 1):
         ini, fin = rango(y)
+        if slug == "carnaval":
+            # Los corsos de los barrios siguen después del feriado: la página
+            # no salta al año que viene mientras quede alguno.
+            fin = max([fin, *_dias_corsos(y)])
         if fin >= hoy:
             return ini, fin
     return rango(hoy.year + 1)
+
+
+def _dias_corsos(anio: int) -> list[date]:
+    return [date.fromisoformat(f) for *_, dias in CORSOS.get(anio, {}).get("festejos", [])
+            for f, _ in dias]
+
+
+def bloque_carnaval(hoy: date) -> tuple[str, str, str]:
+    """Fechas, corsos y preguntas de /en-vivo/carnaval/: (html de arriba, html
+    de referencia que va después de los shows, schema FAQPage).
+
+    La gente busca "corsos La Plata" semanas antes de que salga el cronograma.
+    Mientras no esté cargado en carnaval.py, se dice que no salió y se muestra
+    el del último año como referencia, con el año en cada lugar donde aparece."""
+    y = rango_temporada("carnaval", hoy)[0].year
+    lunes, martes = _pascua(y) - timedelta(days=48), _pascua(y) - timedelta(days=47)
+    sabado = lunes - timedelta(days=2)
+    dia = lambda d: f"{d.day} de {MESES[d.month]}"
+    cuando = (f"Los feriados de Carnaval {y} son el lunes {dia(lunes)} y el martes {dia(martes)}. "
+              f"El fin de semana largo va del sábado {dia(sabado)} al martes {dia(martes)}.")
+    publicado = y in CORSOS
+    ref = y if publicado else max((a for a in CORSOS if a < y), default=None)
+    if publicado:
+        corsos = f"Abajo está el cronograma de corsos y festejos barriales de {y}, con lugar, día y hora."
+    else:
+        corsos = f"Todavía no tenemos el cronograma de corsos de {y}. Lo sumamos acá cuando se publique."
+        if ref:
+            corsos += (f" Como referencia, en {ref} hubo festejos en Meridiano V, el casco urbano, City Bell, "
+                       "Villa Elisa, Gorina, Tolosa, Los Hornos, Olmos, Melchor Romero y Abasto, entre otros barrios.")
+    pares = [(f"¿Cuándo es Carnaval {y}?", cuando),
+             (f"¿Dónde hay corsos en La Plata en Carnaval {y}?", corsos)]
+    html_doc = (f'\n      <section class="carnaval-guia"><h2>Cuándo es Carnaval {y}</h2><p>{esc(cuando)}</p>'
+                f'<h2>Corsos y murgas en La Plata {y}</h2><p>{esc(corsos)}</p>')
+    lista = ""
+    if ref:
+        por_barrio: dict[str, list[str]] = {}
+        for nombre, donde, barrio, dias in CORSOS[ref]["festejos"]:
+            dias = [(f, h) for f, h in dias if not publicado or date.fromisoformat(f) >= hoy]
+            if not dias:
+                continue
+            fechas = "; ".join(f"{_fecha_corta({'fecha': f + ' ' + h + ':00'})}, {h} h" for f, h in dias)
+            por_barrio.setdefault(barrio or "Otros barrios", []).append(
+                f"<li>{esc(nombre)}: {esc(donde)} ({fechas})</li>")
+        if por_barrio:
+            titulo = (f"Cronograma de corsos {ref}, por barrio" if publicado
+                      else f"Así fueron los corsos de {ref} (fechas ya pasadas)")
+            lista += f'<h2 style="margin-top:28px">{titulo}</h2>'
+            lista += "".join(f'<p style="margin:14px 0 0"><strong>{esc(b)}</strong></p>'
+                                f'<ul style="line-height:1.7;margin-top:4px">{"".join(items)}</ul>'
+                                for b, items in por_barrio.items())
+            fuentes = " · ".join(f'<a href="{esc(u)}" target="_blank" rel="noopener">{esc(n)}</a>'
+                                 for n, u in CORSOS[ref]["fuentes"])
+            lista += (f"<p>Es una selección de los festejos publicados. Fuentes: {fuentes}. "
+                         "Confirmá antes de ir: si llueve se pueden reprogramar.</p>")
+    if publicado:
+        html_doc, lista = html_doc + lista, ""
+    html_doc += '<p>¿Organizás un corso? <a href="/sumar/">Sumalo gratis a la agenda →</a></p></section>'
+    data = {"@context": "https://schema.org", "@type": "FAQPage",
+            "mainEntity": [{"@type": "Question", "name": q,
+                            "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in pares]}
+    return html_doc, lista, '<script type="application/ld+json">' + json.dumps(data, ensure_ascii=False) + "</script>"
 
 
 def _es_noche_de_fiestas(d: date) -> bool:
@@ -2930,10 +3054,14 @@ def render_pagina_temporada(slug: str, eventos: list[dict], hoy: date) -> str:
         if resumen:
             bloques = resumen + bloques
             titulo_agenda = "Cenas, fiestas y agenda día por día"
+    guia, referencia, schema_guia = bloque_carnaval(hoy) if slug == "carnaval" else ("", "", "")
     vacia = ('<p class="empty" id="agenda-vacia"{}>Todavía no hay funciones cargadas para '
              'estas fechas: se suman a medida que las salas las anuncian. '
              '<a href="/en-vivo/">Mirá la cartelera de esta semana →</a></p>')
     cuerpo = (bloques + "\n      " + vacia.format(' hidden style="display:none"') if bloques else vacia.format(""))
+    if guia:
+        cuerpo = guia + '\n      <h2 style="margin-top:28px">Shows y salidas, día por día</h2>' + cuerpo + referencia
+        titulo_agenda = "Fechas, corsos y shows"
     cuerpo += _SCRIPT_DIAS_PASADOS + bloque_mas_para_hacer("")
     rango_txt = (f"del {ini.day}/{ini.month} al {fin.day}/{fin.month}/{fin.year}")
     accesos = (f'<p class="home-lead">{esc(t["intro"])}</p>\n      <p class="venue-social">'
@@ -2946,10 +3074,10 @@ def render_pagina_temporada(slug: str, eventos: list[dict], hoy: date) -> str:
                     "https://movete.info/assets/images/og-image.png")
     html_doc = PLANTILLA_VENUE.format(
         page_title=esc(t["title"].format(fin=fin.year)),
-        page_description=esc(recortar_desc(t["desc"].format(n=n))),
+        page_description=esc(recortar_desc(t["desc"].format(n=n, fin=fin.year))),
         page_url=esc(f"https://movete.info/en-vivo/{slug}/"),
         og_image=esc(og_image),
-        bloque_schema=render_schema_eventos(usados),
+        bloque_schema=render_schema_eventos(usados) + schema_guia,
         eyebrow=esc(f"La Plata · {rango_txt}"),
         h1=esc(t["h1"]),
         bloque_mapa=accesos,
@@ -2958,8 +3086,9 @@ def render_pagina_temporada(slug: str, eventos: list[dict], hoy: date) -> str:
         anio=hoy.year,
     )
     # Menos de 3 funciones es una página casi vacía: no se indexa hasta
-    # que la temporada tenga shows anunciados.
-    if n < 3:
+    # que la temporada tenga shows anunciados. Carnaval tiene contenido propio
+    # (fechas y corsos), así que se indexa siempre y junta historia.
+    if n < 3 and not guia:
         html_doc = html_doc.replace('<meta charset="utf-8">',
                                     '<meta charset="utf-8">\n  <meta name="robots" content="noindex, follow">', 1)
     return html_doc
@@ -3318,10 +3447,18 @@ def generar(eventos_json_path: str, output_dir: str, hoy: date | None = None,
 
     salidas_venue = []
     sala_root = out / "sala"
+    catalogo = {}
+    for nombre, *_ in list(VENUES_MASIVOS.values()) + list(VENUES_DIRECCIONES.values()):
+        vc = venue_canonico(nombre)
+        if vc:
+            catalogo.setdefault(vc["slug"], vc)
+    # Solo se enlazan entre sí las salas que tienen página.
+    con_pagina = [v for s, v in catalogo.items()
+                  if s in eventos_por_sala or (sala_root / s / "index.html").exists()]
     for slug, data in eventos_por_sala.items():
         evs = sorted(data["eventos"], key=lambda e: e.get("fecha", ""))
         pagina = render_pagina_venue(data["venue"], evs, jueves,
-                                     anteriores_por_sala.get(slug, [])[:40])
+                                     anteriores_por_sala.get(slug, [])[:40], con_pagina)
         destino = sala_root / slug / "index.html"
         destino.parent.mkdir(parents=True, exist_ok=True)
         destino.write_text(pagina, encoding="utf-8")
@@ -3330,17 +3467,12 @@ def generar(eventos_json_path: str, output_dir: str, hoy: date | None = None,
     # Salas que ya tenían página pero esta semana no traen eventos: se
     # regeneran vacías. Si no, la página vieja queda con funciones pasadas
     # (y Google la sigue mostrando con un título que ya no es verdad).
-    catalogo = {}
-    for nombre, *_ in list(VENUES_MASIVOS.values()) + list(VENUES_DIRECCIONES.values()):
-        vc = venue_canonico(nombre)
-        if vc:
-            catalogo.setdefault(vc["slug"], vc)
     if sala_root.is_dir():
         for d in sorted(sala_root.iterdir()):
             if d.is_dir() and d.name not in eventos_por_sala and d.name in catalogo:
                 (d / "index.html").write_text(
                     render_pagina_venue(catalogo[d.name], [], jueves,
-                                        anteriores_por_sala.get(d.name, [])[:40]), encoding="utf-8")
+                                        anteriores_por_sala.get(d.name, [])[:40], con_pagina), encoding="utf-8")
 
     # Directorio de salas: /en-vivo/sala/
     salas_idx = []
