@@ -252,7 +252,7 @@ def armar_email(eventos: list[dict], jueves: date) -> tuple[str, str]:
 
     subject = f"MoVeTe · Qué hacer en La Plata · semana {rango}"
 
-    # Plantilla "naked": Buttondown no agrega el asunto gigante ni su propia
+    # Plantilla "classic": Buttondown no agrega el asunto gigante ni su propia
     # cabecera, así que el saludo con la semana va acá, una sola vez.
     filas = [
         f'<tr><td style="padding:14px 16px 0;font-family:{SANS};font-size:13px;'
@@ -319,10 +319,12 @@ def enviar(subject: str, body: str) -> int:
         print("::warning::newsletter: falta BUTTONDOWN_API_KEY, no se envía")
         return 0
     status = os.environ.get("NEWSLETTER_STATUS", "about_to_send").strip() or "about_to_send"
-    # "naked": sin el andamiaje de Buttondown (asunto gigante arriba, nombre del
-    # boletín, fecha y "¿Alguien te envió este boletín?"). Si el plan no lo
-    # permite, se reintenta con la plantilla de siempre para que el mail salga.
-    plantilla = os.environ.get("NEWSLETTER_TEMPLATE", "naked").strip() or "naked"
+    # "classic": el mail arranca directo con nuestro contenido, sin el asunto
+    # gigante arriba que agrega la de siempre ("modern"); solo suma su pie.
+    # "naked" es de un plan pago: el 24/12/2026 la API la rechazó y el mail
+    # salió con la de siempre. Si esta tampoco se acepta, se reintenta con la
+    # de siempre para que el mail salga igual.
+    plantilla = os.environ.get("NEWSLETTER_TEMPLATE", "classic").strip() or "classic"
     codigo, detalle = _post(key, subject, body, status, plantilla)
     if codigo in (400, 402, 403) and plantilla != "modern":
         print(f"::warning::newsletter: la plantilla '{plantilla}' no se aceptó ({detalle}); va con la de siempre")

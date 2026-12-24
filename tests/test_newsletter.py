@@ -75,6 +75,24 @@ class EmailTests(unittest.TestCase):
         self.assertNotIn('src="https://movete.info/?utm', cuerpo)
 
 
+class EnvioTests(unittest.TestCase):
+    def _enviar(self, respuestas):
+        import os
+        from unittest import mock
+        import generar_newsletter as g
+        with mock.patch.dict(os.environ, {"BUTTONDOWN_API_KEY": "x"}), \
+                mock.patch.object(g, "_post", side_effect=respuestas) as post:
+            os.environ.pop("NEWSLETTER_TEMPLATE", None)
+            g.enviar("asunto", "cuerpo")
+        return [c.args[4] for c in post.call_args_list]
+
+    def test_va_con_classic(self):
+        self.assertEqual(self._enviar([(201, "")]), ["classic"])
+
+    def test_si_la_rechazan_sale_con_la_de_siempre(self):
+        self.assertEqual(self._enviar([(400, "plan"), (201, "")]), ["classic", None])
+
+
 class ImagenTests(unittest.TestCase):
     def test_usa_copia_de_movete_si_existe(self):
         import os, tempfile
