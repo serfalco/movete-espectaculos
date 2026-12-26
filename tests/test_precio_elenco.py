@@ -18,8 +18,8 @@ def eventos_ld(html):
     salida = []
     for m in re.findall(r'<script type="application/ld\+json">(.*?)</script>', html, re.S):
         d = json.loads(m)
-        salida += [i["item"] for i in d.get("itemListElement", [])
-                   if isinstance(i.get("item"), dict) and i["item"].get("@type") == "Event"]
+        # Página de un show: los eventos van sueltos (uno, o una lista).
+        salida += [e for e in (d if isinstance(d, list) else [d]) if ge._es_evento_ld(e)]
     return salida
 
 

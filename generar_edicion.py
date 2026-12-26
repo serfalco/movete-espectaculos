@@ -21,7 +21,7 @@ import re
 from collections import Counter, defaultdict
 from datetime import date, datetime, timedelta
 from pathlib import Path
-from urllib.parse import quote_plus
+from urllib.parse import quote_plus, urlparse
 
 from edicion import (
     MESES,
@@ -107,21 +107,51 @@ def postal_address(direccion: str | None) -> dict:
     que es en La Plata, Buenos Aires, Argentina. Es cierto, es lo que Google
     pide, y el streetAddress se suma solo cuando lo conocemos.
     """
+    calle, localidad = _separar_localidad(direccion)
     addr = {
         "@type": "PostalAddress",
-        "addressLocality": "La Plata",
+        "addressLocality": localidad,
         "addressRegion": "Buenos Aires",
         "addressCountry": "AR",
     }
-    calle = str(direccion or "").strip()
-    if calle:
-        # La tabla guarda ", La Plata" al final; en el JSON-LD ya lo dice
-        # addressLocality, repetirlo ensucia el dato.
-        calle = re.sub(r",?\s*La Plata\s*$", "", calle).strip(" ,")
-        calle = re.sub(r",?\s*Buenos Aires\s*$", "", calle).strip(" ,")
     if calle:
         addr["streetAddress"] = calle
     return addr
+
+
+# Localidades del Gran La Plata (y Brandsen) que aparecen en las direcciones.
+# Punta Lara no está: es parte de Ensenada y se resuelve aparte.
+_LOCALIDADES = {n.casefold(): n for n in (
+    "La Plata", "Berisso", "Ensenada", "City Bell", "Gonnet", "Villa Elisa",
+    "Tolosa", "Ringuelet", "Los Hornos", "Brandsen")}
+_LOCALIDADES["manuel b. gonnet"] = "Gonnet"
+
+
+def _separar_localidad(direccion: str | None) -> tuple[str, str]:
+    """'Av. Montevideo y 11, Berisso' -> ('Av. Montevideo y 11', 'Berisso').
+
+    Berisso y Ensenada son otros municipios: decir addressLocality "La Plata"
+    en un show de Berisso era un dato falso. Sin localidad escrita, La Plata.
+    """
+    partes = [x.strip() for x in str(direccion or "").split(",") if x.strip()]
+    localidad = ""
+    while partes:
+        ultima = partes[-1].casefold().rstrip(".")
+        if ultima in ("buenos aires", "provincia de buenos aires", "argentina"):
+            partes.pop()
+        elif ultima == "la plata" or (ultima in _LOCALIDADES and localidad in ("", "La Plata")):
+            # "City Bell, La Plata": gana la localidad, que es más precisa.
+            if not localidad or localidad == "La Plata":
+                localidad = _LOCALIDADES[ultima]
+            partes.pop()
+        else:
+            break
+    if not localidad and partes and partes[-1].casefold() == "punta lara":
+        localidad = "Ensenada"
+    calle = ", ".join(partes)
+    if calle.casefold().startswith("ubicación secreta"):
+        calle = ""
+    return calle, localidad or "La Plata"
 
 
 def geo_schema(lat: float | None, lng: float | None) -> dict | None:
@@ -218,6 +248,18 @@ def agregar_evento_fijo_stand_up(eventos: list[dict], referencia: date) -> list[
         )
     ]
     return [fijo, *sin_duplicado]
+
+
+def eventos_para_fichas(eventos: list[dict], referencia: date) -> list[dict]:
+    """Los eventos más el show fijo de los viernes, para las páginas de sala y
+    de show. Sin esto /en-vivo/stand-up/ y el mapa lo anunciaban y su propia
+    página decía "no hay funciones" cuando ninguna fuente lo traía. Si una
+    fuente trae el show de ese viernes, vale el de la fuente (tiene afiche)."""
+    con_fijo = agregar_evento_fijo_stand_up(eventos, referencia)
+    if len(con_fijo) <= len(eventos):
+        return eventos
+    fijo = {k: v for k, v in con_fijo[0].items() if k != "destacado"}
+    return [*eventos, fijo]
 
 
 def _obra_slug_base(ev: dict) -> str:
@@ -1103,9 +1145,57 @@ def fecha_schema(f: datetime) -> str:
     return f.strftime("%Y-%m-%dT%H:%M:00-03:00")
 
 
+# Subtipos de schema.org/Event por rubro: le dicen al buscador (y a los
+# asistentes) si es un recital, una obra o un show de humor. Los rubros
+# mezclados (ferias y fiestas, charlas, otros) quedan en "Event" a secas.
+_TIPO_EVENTO = {
+    "musica": "MusicEvent",
+    "teatro": "TheaterEvent",
+    "stand-up": "ComedyEvent",
+    "humor": "ComedyEvent",
+    "impro": "ComedyEvent",
+    "danza": "DanceEvent",
+    "infantil": "ChildrensEvent",
+    "taller": "EducationEvent",
+    "a-plasticas": "ExhibitionEvent",
+}
+
+# Agendas y redes: su link informa, no vende. En offers.url Google pide una
+# página donde se compre o reserve la entrada.
+_SIN_VENTA = ("quehaylp.com", "agendalaplata.ar", "enagenda.com.ar", "dondetoca.app",
+              "elmundodeberisso.com.ar", "buenosaires.tur.ar", "instagram.com", "facebook.com")
+
+
+def _link_de_venta(ev: dict) -> str:
+    """El link del evento si lleva a comprar o reservar; '' si es una agenda."""
+    url = evento_url(ev)
+    host = (urlparse(url).hostname or "").casefold()
+    if not host or any(host == d or host.endswith("." + d) for d in _SIN_VENTA):
+        return ""
+    return url
+
+
+def _es_evento_ld(item) -> bool:
+    return isinstance(item, dict) and str(item.get("@type", "")).endswith("Event")
+
+
+def tipo_sala_schema(nombre: str) -> str:
+    """Tipo de schema.org de una sala, solo cuando el nombre lo dice."""
+    n = str(nombre or "").casefold()
+    if n == "tres empanadas comedia":
+        return "ComedyClub"
+    if n.startswith(("teatro ", "el teatro ")):
+        return "PerformingArtsTheater"
+    if n.startswith("museo "):
+        return "Museum"
+    if n.startswith("estadio "):
+        return "StadiumOrArena"
+    return "Place"
+
+
 def campos_extra_schema(ev: dict, sala: str, con_elenco: bool = False) -> dict:
     """Campos que Google recomienda para la ficha de evento en el buscador:
-    url (la página del show en MoVeTe), offers (link a las entradas),
+    url (la página del show en MoVeTe), offers (precio y link a las entradas),
     organizer (la sala), description, image, y precio, disponibilidad y
     elenco cuando la fuente los publica (si no, no se inventan)."""
     extra: dict = {}
@@ -1116,8 +1206,9 @@ def campos_extra_schema(ev: dict, sala: str, con_elenco: bool = False) -> dict:
     entradas = evento_url(ev)
     oferta: dict = {"@type": "Offer"}
     if entradas:
-        oferta["url"] = entradas
         extra.setdefault("url", entradas)
+    if _link_de_venta(ev):
+        oferta["url"] = entradas
     precio = _precio(ev)
     if precio is not None:
         oferta["price"] = precio
@@ -1141,10 +1232,8 @@ def campos_extra_schema(ev: dict, sala: str, con_elenco: bool = False) -> dict:
         vc = venue_canonico(evento_lugar(ev))
         if vc:
             org["url"] = f"https://movete.info/en-vivo/sala/{vc['slug']}/"
-        else:
-            # Search Console avisa si falta organizer.url: respaldo con el
-            # link de entradas o la cartelera general.
-            org["url"] = entradas or "https://movete.info/en-vivo/"
+        # Sin página de sala no va url: el link de entradas es de la agenda o
+        # la boletería, no de la sala. Search Console lo marca como opcional.
         extra["organizer"] = org
     cat = cat_label(ev.get("categoria", "otros"))
     sinop = str(ev.get("sinopsis") or "").strip()
@@ -1155,9 +1244,15 @@ def campos_extra_schema(ev: dict, sala: str, con_elenco: bool = False) -> dict:
     return extra
 
 
-def render_schema_eventos(eventos_semana: list[dict], con_elenco: bool = False) -> str:
-    """JSON-LD (Schema.org) con los eventos de la semana, para que Google los
-    entienda y los muestre como resultados ricos."""
+def render_schema_eventos(eventos_semana: list[dict], con_elenco: bool = False,
+                          como_lista: bool = True) -> str:
+    """JSON-LD (Schema.org) con los datos completos de cada función, para que
+    Google los entienda y los muestre como resultados ricos.
+
+    Va en las páginas de un show (como_lista=False: los eventos sueltos, que es
+    lo que Google pide para la página propia de un evento) y en las de una
+    sala. Los listados generales usan render_schema_listado().
+    """
     items = []
     for i, ev in enumerate(eventos_semana[:40], 1):
         try:
@@ -1167,14 +1262,18 @@ def render_schema_eventos(eventos_semana: list[dict], con_elenco: bool = False) 
         datos = venue_info(evento_lugar(ev))
         # PostalAddress en vez de un string suelto: es lo que Google espera
         # para poder mostrar el evento con su ubicación.
-        lugar_ld = {"@type": "Place", "name": datos["nombre"]}
+        lugar_ld = {"@type": tipo_sala_schema(datos["nombre"]), "name": datos["nombre"]}
+        vc = venue_canonico(evento_lugar(ev))
+        if vc:
+            # Mismo @id que en la página de la sala: es la misma entidad.
+            lugar_ld["@id"] = f"https://movete.info/en-vivo/sala/{vc['slug']}/#lugar"
         lugar_ld["address"] = postal_address(
             datos["direccion"] or ev.get("direccion"))
         geo = geo_schema(datos["lat"], datos["lng"])
         if geo:
             lugar_ld["geo"] = geo
         ev_ld = {
-            "@type": "Event",
+            "@type": _TIPO_EVENTO.get(ev.get("categoria", ""), "Event"),
             "name": evento_titulo(ev),
             "startDate": fecha_schema(f),
             # Las fuentes no traen la duración. Solo el día: dice que termina
@@ -1189,8 +1288,42 @@ def render_schema_eventos(eventos_semana: list[dict], con_elenco: bool = False) 
         items.append({"@type": "ListItem", "position": i, "item": ev_ld})
     if not items:
         return ""
-    data = {"@context": "https://schema.org", "@type": "ItemList", "itemListElement": items}
-    return '<script type="application/ld+json">' + json.dumps(data, ensure_ascii=False) + "</script>"
+    if como_lista:
+        data = {"@context": "https://schema.org", "@type": "ItemList", "itemListElement": items}
+    else:
+        sueltos = [{"@context": "https://schema.org", **i["item"]} for i in items]
+        data = sueltos[0] if len(sueltos) == 1 else sueltos
+    return '<script type="application/ld+json">' + json.dumps(data, ensure_ascii=False).replace("</", "<\\/") + "</script>"
+
+
+def render_schema_listado(eventos: list[dict], nombre: str, page_url: str,
+                          maximo: int = 60) -> str:
+    """JSON-LD de una página que lista muchos shows (hoy, finde, rubros...).
+
+    Google pide que el marcado de Event esté en la página propia de cada
+    evento y no en las agendas. Acá va la lista con el link a cada una, sin
+    repetir los datos, más las migas de la página.
+    """
+    items, vistas = [], set()
+    for ev in eventos:
+        slug = obra_slug(ev)
+        if not slug or slug in vistas:
+            continue
+        vistas.add(slug)
+        items.append({"@type": "ListItem", "position": len(items) + 1,
+                      "url": f"https://movete.info/en-vivo/obra/{slug}/",
+                      "name": evento_titulo(ev)})
+        if len(items) == maximo:
+            break
+    data = {"@context": "https://schema.org", "@type": "CollectionPage",
+            "@id": page_url, "url": page_url, "name": nombre, "inLanguage": "es-AR",
+            "isPartOf": {"@id": "https://movete.info/#sitio"},
+            "publisher": {"@id": "https://movete.info/#organizacion"}}
+    if items:
+        data["mainEntity"] = {"@type": "ItemList", "itemListElement": items}
+    pasos = MIGAS_BASE if page_url == MIGAS_BASE[-1][1] else MIGAS_BASE + [(nombre, page_url)]
+    return ('<script type="application/ld+json">' + json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
+            + "</script>" + schema_migas(pasos))
 
 
 def render_html(
@@ -1271,14 +1404,17 @@ def render_html(
         if categoria
         # La portada se queda con "Qué hacer / agenda cultural"; esta página
         # apunta a espectáculos, para que las dos no compitan en Google.
-        else "Espectáculos en La Plata esta semana: teatro, música y más"
+        else "Espectáculos en La Plata esta semana: teatro, música y más" if desde
+        # La edición fechada nombra su semana: seis páginas compartían título.
+        else f"Espectáculos en La Plata {rango}: teatro, música y más"
     )
     page_description = (
         seo_descriptions.get(categoria, f"Cartelera de {categoria_label.lower()} en La Plata. Edición semanal {rango}.")
         if categoria
         else f"Qué hacer en La Plata esta semana: teatro, música en vivo, stand up, danza, talleres y espectáculos. Edición semanal {rango}."
     )
-    h1 = seo_h1.get(categoria, f"{categoria_label} en La Plata") if categoria else "Qué hacer en La Plata esta semana"
+    h1 = seo_h1.get(categoria, f"{categoria_label} en La Plata") if categoria else (
+        "Qué hacer en La Plata esta semana" if desde else f"Qué hacer en La Plata {rango}")
     eyebrow = f"{categoria_label} · Edición {slug}" if categoria else f"En vivo · Edición {slug}"
     if desde:
         # Página vigente: se actualiza varias veces por semana. El día de la
@@ -1293,7 +1429,7 @@ def render_html(
     page_intro = CAT_INTRO_MAIN if not categoria else CAT_INTRO.get(
         categoria, f"Cartelera de {categoria_label.lower()} en La Plata, semana a semana."
     )
-    bloque_schema = render_schema_eventos(semana)
+    bloque_schema = render_schema_listado(semana, h1, page_url)
 
     html_doc = PLANTILLA.format(
         slug=esc(slug),
@@ -1767,7 +1903,7 @@ def schema_migas(pasos: list[tuple[str, str]]) -> str:
     items = [{"@type": "ListItem", "position": i, "name": n, "item": u}
              for i, (n, u) in enumerate(pasos, 1)]
     data = {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": items}
-    return '<script type="application/ld+json">' + json.dumps(data, ensure_ascii=False) + "</script>"
+    return '<script type="application/ld+json">' + json.dumps(data, ensure_ascii=False).replace("</", "<\\/") + "</script>"
 
 
 MIGAS_BASE = [("MoVeTe", "https://movete.info/"), ("En vivo", "https://movete.info/en-vivo/")]
@@ -1913,7 +2049,7 @@ def preguntas_sala(nombre: str, direccion: str, eventos_sala: list[dict],
             "mainEntity": [{"@type": "Question", "name": q,
                             "acceptedAnswer": {"@type": "Answer", "text": a}}
                            for q, a in pares]}
-    schema = '<script type="application/ld+json">' + json.dumps(data, ensure_ascii=False) + "</script>"
+    schema = '<script type="application/ld+json">' + json.dumps(data, ensure_ascii=False).replace("</", "<\\/") + "</script>"
     return html_faq, schema
 
 
@@ -1979,15 +2115,16 @@ def render_pagina_venue(venue: dict, eventos_sala: list[dict], jueves: date,
                           'esta sala. Volvé a mirar la semana que viene.</p>')
         titulo_agenda = "Agenda"
 
-    place = {"@context": "https://schema.org", "@type": "Place",
-             "name": nombre, "url": page_url}
+    place = {"@context": "https://schema.org", "@type": tipo_sala_schema(nombre),
+             "@id": f"{page_url}#lugar", "name": nombre, "url": page_url}
     place["address"] = postal_address(direccion)
     geo = geo_schema(venue.get("lat"), venue.get("lng"))
     if geo:
         place["geo"] = geo
-    if web:
-        place["sameAs"] = web
-    schema = '<script type="application/ld+json">' + json.dumps(place, ensure_ascii=False) + "</script>"
+    perfiles = [u for u in (web, f"https://www.instagram.com/{ig.lstrip('@')}/" if ig else "") if u]
+    if perfiles:
+        place["sameAs"] = perfiles
+    schema = '<script type="application/ld+json">' + json.dumps(place, ensure_ascii=False).replace("</", "<\\/") + "</script>"
     if eventos_sala:
         schema += render_schema_eventos(eventos_sala)
     schema += schema_migas(MIGAS_BASE + [(nombre, page_url)])
@@ -2154,8 +2291,11 @@ def leer_ultima(html_viejo: str) -> dict:
         data = json.loads(m.group(1))
     except ValueError:
         return {}
-    evs = [it.get("item", {}) for it in data.get("itemListElement", [])]
-    evs = [e for e in evs if e.get("@type") == "Event" and e.get("startDate")]
+    if isinstance(data, dict):
+        evs = [it.get("item") for it in data.get("itemListElement", [])] or [data]
+    else:
+        evs = data
+    evs = [e for e in evs if _es_evento_ld(e) and e.get("startDate")]
     if not evs:
         return {}
     ult = max(evs, key=lambda e: e["startDate"])
@@ -2424,7 +2564,7 @@ def render_pagina_obra(slug: str, eventos_obra: list[dict], jueves: date,
         bloque_eventos += bloque_sponsor_comedia(eventos_obra)
         bloque_eventos += recomendados
         bloque_eventos += bloque_mas_para_hacer(cat)
-        schema = render_schema_eventos(eventos_obra, con_elenco=True)
+        schema = render_schema_eventos(eventos_obra, con_elenco=True, como_lista=False)
         imagen = next((str(e.get("imagen") or "").strip() for e in eventos_obra
                        if str(e.get("imagen") or "").strip()), "")
         bloque_intro = ""
@@ -2820,7 +2960,7 @@ def render_pagina_agenda(tipo: str, eventos: list[dict], hoy: date) -> str:
         page_description=esc(recortar_desc(page_description)),
         page_url=esc(page_url),
         og_image=esc(og_image),
-        bloque_schema=render_schema_eventos(usados),
+        bloque_schema=render_schema_listado(usados, h1, page_url),
         eyebrow=esc(eyebrow),
         h1=esc(h1),
         bloque_mapa=accesos,
@@ -2986,7 +3126,7 @@ def bloque_carnaval(hoy: date) -> tuple[str, str, str]:
     data = {"@context": "https://schema.org", "@type": "FAQPage",
             "mainEntity": [{"@type": "Question", "name": q,
                             "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in pares]}
-    return html_doc, lista, '<script type="application/ld+json">' + json.dumps(data, ensure_ascii=False) + "</script>"
+    return html_doc, lista, '<script type="application/ld+json">' + json.dumps(data, ensure_ascii=False).replace("</", "<\\/") + "</script>"
 
 
 def _es_noche_de_fiestas(d: date) -> bool:
@@ -3097,7 +3237,7 @@ def bloque_semana_santa(hoy: date) -> tuple[str, str, str]:
     data = {"@context": "https://schema.org", "@type": "FAQPage",
             "mainEntity": [{"@type": "Question", "name": q,
                             "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in pares]}
-    return html_doc, lista, '<script type="application/ld+json">' + json.dumps(data, ensure_ascii=False) + "</script>"
+    return html_doc, lista, '<script type="application/ld+json">' + json.dumps(data, ensure_ascii=False).replace("</", "<\\/") + "</script>"
 
 
 # Temporadas con contenido propio: se indexan aunque falten shows.
@@ -3146,7 +3286,8 @@ def render_pagina_temporada(slug: str, eventos: list[dict], hoy: date) -> str:
         page_description=esc(recortar_desc(t["desc"].format(n=n, fin=fin.year))),
         page_url=esc(f"https://movete.info/en-vivo/{slug}/"),
         og_image=esc(og_image),
-        bloque_schema=render_schema_eventos(usados) + schema_guia,
+        bloque_schema=render_schema_listado(
+            usados, t["h1"], f"https://movete.info/en-vivo/{slug}/") + schema_guia,
         eyebrow=esc(f"La Plata · {rango_txt}"),
         h1=esc(t["h1"]),
         bloque_mapa=accesos,
@@ -3233,8 +3374,8 @@ def render_pagina_lo_que_se_viene(eventos: list[dict], jueves: date) -> str:
         and venue_masivo(evento_lugar(ev))
     ]
     futuros.sort(key=lambda e: e.get("fecha", ""))
-    schema = render_schema_eventos(futuros[:30]) if futuros else ""
     page_url = "https://movete.info/en-vivo/lo-que-se-viene/"
+    schema = render_schema_listado(futuros, "Lo que se viene en La Plata", page_url)
     return PLANTILLA_VENUE.format(
         page_title=esc("Grandes shows y recitales en La Plata · Próximas fechas · MoVeTe"),
         page_description=esc(
@@ -3428,8 +3569,9 @@ def generar(eventos_json_path: str, output_dir: str, hoy: date | None = None,
 
     # Páginas por sala (evergreen): agrupar todos los eventos futuros por venue
     # del catálogo. Las salas no cataloguadas o genéricas ('La Plata') no generan página.
+    eventos_fichas = eventos_para_fichas(normalizar_categorias(eventos), viernes_de_ventana(desde))
     eventos_por_sala: dict[str, dict] = {}
-    for ev in normalizar_categorias(eventos):
+    for ev in eventos_fichas:
         if ev.get("categoria") == "cine" or not ev.get("fecha"):
             continue
         vc = venue_canonico(evento_lugar(ev))
@@ -3440,14 +3582,14 @@ def generar(eventos_json_path: str, output_dir: str, hoy: date | None = None,
 
     # Páginas por obra/show: agrupa todas las funciones futuras por título.
     eventos_por_obra: dict[str, list[dict]] = defaultdict(list)
-    for ev in normalizar_categorias(eventos):
+    for ev in eventos_fichas:
         oslug = obra_slug(ev)
         if oslug:
             eventos_por_obra[oslug].append(ev)
     obra_root = out / "obra"
     salidas_obra = []
     titulos_por_slug: dict[str, str] = {}
-    for ev in normalizar_categorias(eventos):
+    for ev in eventos_fichas:
         base = _obra_slug_base(ev)
         if base and base not in titulos_por_slug:
             titulos_por_slug[base] = evento_titulo(ev)
