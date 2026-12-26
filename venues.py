@@ -830,6 +830,19 @@ VENUES_SOBRE = {
     'museo-de-ciencias-naturales-de-la-plata': (
         'Es el museo de ciencias naturales de la Universidad, inaugurado en 1888 y armado a partir de las '
         'colecciones de Francisco Moreno. Se ven fósiles, animales, arqueología y una sala egipcia.'),
+    # datos de Tres (26/12/2026); realpolitik.com.ar/nota/71306 (12 años en marzo de 2026)
+    'guajira-bar': (
+        'Es un bar y espacio cultural abierto en 2014, con recitales, fiestas y stand up. Por su '
+        'escenario pasan muchas bandas emergentes. Tiene cocina.'),
+    # datos de Tres (26/12/2026); alternativa.ar/espacio5932-escenario40; essapp.coop
+    'escenario-40': (
+        'Es una sala de teatro independiente a cargo del actor, dramaturgo y director Rodrigo Mauregui. '
+        'Además de las funciones, tiene talleres de teatro.'),
+    # datos de Tres (26/12/2026); 0221.com.ar/begum n126136
+    'teatro-la-nonna': (
+        'Es un teatro independiente que Leo Ringer abrió el 16 de noviembre de 1991 en una casona de '
+        '1884. La sala principal es para 200 personas y hay otras más chicas. Tiene obras para chicos y '
+        'para adultos, y escuela de teatro.'),
 }
 
 
