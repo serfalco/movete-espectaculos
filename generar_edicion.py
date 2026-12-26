@@ -206,6 +206,18 @@ def evento_titulo(ev: dict) -> str:
     return ev.get("titulo") or ev.get("title") or ev.get("Title") or "Sin título"
 
 
+# Recesos de Tres Empanadas (primer y último día sin función, los dos
+# incluidos). El show fijo de los viernes no se anuncia en esas fechas.
+CIERRES_TRES_EMPANADAS = [
+    # Fiestas: "volvemos el 8" (Tres, 26/12/2026).
+    (date(2026, 12, 26), date(2027, 1, 7)),
+]
+
+
+def tres_empanadas_cerrado(dia: date) -> bool:
+    return any(ini <= dia <= fin for ini, fin in CIERRES_TRES_EMPANADAS)
+
+
 def evento_fijo_stand_up(referencia: date) -> dict:
     dias_hasta_viernes = (4 - referencia.weekday()) % 7
     viernes = referencia + timedelta(days=dias_hasta_viernes)
@@ -247,6 +259,8 @@ def agregar_evento_fijo_stand_up(eventos: list[dict], referencia: date) -> list[
             and str(ev.get("fecha", ""))[:10] == fecha_fija
         )
     ]
+    if tres_empanadas_cerrado(date.fromisoformat(fecha_fija)):
+        return sin_duplicado
     return [fijo, *sin_duplicado]
 
 
@@ -254,7 +268,10 @@ def eventos_para_fichas(eventos: list[dict], referencia: date) -> list[dict]:
     """Los eventos más el show fijo de los viernes, para las páginas de sala y
     de show. Sin esto /en-vivo/stand-up/ y el mapa lo anunciaban y su propia
     página decía "no hay funciones" cuando ninguna fuente lo traía. Si una
-    fuente trae el show de ese viernes, vale el de la fuente (tiene afiche)."""
+    fuente trae el show de ese viernes, vale el de la fuente (tiene afiche).
+    En un receso se anuncia el primer viernes en que vuelven."""
+    while tres_empanadas_cerrado(referencia + timedelta(days=(4 - referencia.weekday()) % 7)):
+        referencia += timedelta(days=7)
     con_fijo = agregar_evento_fijo_stand_up(eventos, referencia)
     if len(con_fijo) <= len(eventos):
         return eventos

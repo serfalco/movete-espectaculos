@@ -105,3 +105,12 @@ def test_show_fijo_llega_a_su_pagina_sin_pisar_a_la_fuente():
 def test_un_titulo_no_puede_cerrar_el_script():
     html = ge.render_schema_eventos([ev(titulo="X</script><script>alert(1)</script>")])
     assert html.count("</script>") == 1
+
+
+def test_receso_de_tres_empanadas():
+    # Cerrado el 1/1/2027: el listado no lo anuncia y su página dice el 8/1.
+    assert ge.agregar_evento_fijo_stand_up([], date(2027, 1, 1)) == []
+    (fijo,) = ge.eventos_para_fichas([], date(2027, 1, 1))
+    assert fijo["fecha"] == "2027-01-08 21:30:00"
+    html, info = ge.render_html([], "", hoy=date(2026, 12, 31), categoria="stand-up", desde=date(2026, 12, 31))
+    assert info["esta_semana"] == 0 and "Sociedad Platense" not in html
